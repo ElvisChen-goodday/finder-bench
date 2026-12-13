@@ -18,7 +18,7 @@ On the numeric subset our hard metric is **Tol 24.8% / EM 22.9%**.
 |---|---|
 | Corpus | 497 real 10-K filings → **77,082 pages** (251 MB of text), 54,413 GFM tables |
 | Retrieval | BGE-M3 page vectors + entity-scoped BM25, reranked by a 0.6B cross-encoder |
-| Routing | DeBERTa-v3-small (two variants averaged, 8 ms/question, no LLM call) |
+| Routing | DeBERTa-v3-small (two variants averaged, 38 ms median per question, no LLM call) |
 | Evaluation | RAGAS four metrics (batched implementation) + Tol/EM for numeric answers |
 | Test split | 574 narrative + 105 numeric = **679 questions from 30 held-out companies** |
 
@@ -77,9 +77,9 @@ not adjusted.
 | Router | numeric recall | narrative misroute | cost |
 |---|---|---|---|
 | keyword rules | 63.9% | — | 0 |
-| LLM (Qwen4, 6-shot) | 74.0% | 15.7% | 4 s / question |
-| BGE-M3 + logistic regression | 88.6% | 14.8% | 5 ms |
-| **DeBERTa-v3-small, two variants averaged** | **88.6%** | **6.3%** | **8 ms** |
+| LLM (Qwen4, 6-shot) | 74.0% | 15.7% | one LLM round-trip per question |
+| BGE-M3 + logistic regression | 88.6% | 14.8% | <10 ms (linear head on a 1024-d vector) |
+| **DeBERTa-v3-small, two variants averaged** | **88.6%** | **6.3%** | **38 ms median** (210 calls, one 16 GB GPU; `bench_route.py`) |
 
 ## 3. Architecture
 
@@ -216,7 +216,8 @@ Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pa
 | `results/ragas_mix679.jsonl` | `ragas_batch.py` | per-question RAGAS scores |
 | `results/routing_mix679.jsonl` | `export_results.py` | route + pool + subset boolean per id |
 | `results/retrieval_numeric.json` | `eval_ret_105.py` | R@1/3/5 for both lanes on the 95 numeric questions with a gold page |
-| `results/judge_ablation.json` | `eval_judge_ablation.py` | format vs a15 judge mode on the 105 numeric questions |
+| `results/judge_ablation.json` | `eval_judge_ablation.py` | format vs a15 judge mode on the 105 numeric questions (needs the two local run files, which are not shipped) |
+| — | `bench_route.py` | router latency (38 ms median, 210 calls) |
 | `results/metrics.json` | `rescore.py` | every number quoted in this README |
 | `architecture.html` | hand-built SVG | the diagram described in §3 |
 
@@ -225,6 +226,9 @@ design, so `import run_batch` would start a run. `config.py` and `metrics.py` ar
 importable libraries. Scripts named `diag_*`, `cmp_*`, `bench_*` and `check_*` are the one-off
 analyses behind the negative-results table — they need the local run files and are not part of
 the reproduction path.
+
+`judge_mode` / `judge_verdicts` are `null` in the shipped `answers_mix679.jsonl`: that run predates the
+flag. It used the only behaviour the code had at the time, which `--judge-mode format` now names.
 
 Question text, gold answers, page text and model weights are deliberately excluded — see
 [LICENSE](LICENSE). Chinese working logs (early retrieval notes, full per-section results) are

@@ -1,6 +1,6 @@
 """用**真 ragas 库**在小样本上跑同样四指标，与批处理实现对照（校准一致性）。
 
-用法：NO_PROXY=192.168.1.48 python ragas_check.py --arm gold --n 5
+用法：Q4_BASE=http://localhost:8001/v1 python ragas_check.py --arm gold --n 5
 输出：check_{arm}.jsonl + 控制台打印与 batch_{arm}.jsonl 的逐题差
 """
 import argparse
@@ -9,8 +9,9 @@ import os
 import time
 from pathlib import Path
 
-os.environ.setdefault("NO_PROXY", "192.168.1.48,localhost,127.0.0.1")
-os.environ.setdefault("no_proxy", "192.168.1.48,localhost,127.0.0.1")
+_host = os.environ.get("Q4_BASE", "").split("//")[-1].split("/")[0].split(":")[0]
+os.environ.setdefault("NO_PROXY", ",".join(x for x in (_host, "localhost", "127.0.0.1") if x))
+os.environ.setdefault("no_proxy", os.environ["NO_PROXY"])
 
 import httpx  # noqa: E402
 import numpy as np  # noqa: E402

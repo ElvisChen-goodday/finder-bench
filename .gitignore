@@ -68,3 +68,5 @@ v.json
 # keep the shipped evidence
 !results/*.jsonl
 !results/*.json
+results/metrics_nolabel.json
+_t_*.jsonl

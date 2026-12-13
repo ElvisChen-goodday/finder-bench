@@ -127,6 +127,33 @@ def ce_pairs(tok, mdl, pairs, max_len=1024, batch=48):
     return [out[i] for i in range(len(pairs))]
 
 
+def load_done(cpath, items):
+    """Resume bookkeeping: only rows that finished phase A (they carry `top`) count.
+
+    Phase A appends candidates first and rewrites the file with `top` only after the
+    CE pass. A run killed in between leaves rows without `top`; counting those as done
+    makes the next run skip phase A and die in phase B with KeyError: 'top'. So drop
+    them and let phase A redo those questions.
+    """
+    if not cpath.exists():
+        return set()
+    rows, all_rows = [], 0
+    with cpath.open(encoding="utf-8") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            all_rows += 1
+            r = json.loads(line)
+            if "top" in r and r.get("qid"):
+                rows.append(r)
+    if len(rows) != all_rows:
+        with cpath.open("w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        print(f"[A] 丢弃 {all_rows - len(rows)} 条只写了候选、没有 top 的半成品行", flush=True)
+    return {r["qid"] for r in rows}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--items", default="test_locked.jsonl")
@@ -155,7 +182,7 @@ def main():
 
     items = [json.loads(l) for l in open(a.items, encoding="utf-8")][: a.n]
     cpath = Path(f"cand_{a.tag}.jsonl")
-    cdone = {json.loads(l)["qid"] for l in cpath.open(encoding="utf-8")} if cpath.exists() else set()
+    cdone = load_done(cpath, items)
 
     # ── 阶段 A ──
     if a.phase in ("all", "A") and len(cdone) < len(items):
@@ -269,6 +296,9 @@ def main():
     # ── 阶段 B ──
     if a.phase in ("all", "B"):
         from concurrent.futures import ThreadPoolExecutor
+        if not cpath.exists():
+            raise SystemExit(f"{cpath} 不存在：阶段 B 需要先跑完阶段 A"
+                             f"（去掉 --phase B 或先运行 --phase A）")
         rows = {json.loads(l)["qid"]: json.loads(l) for l in cpath.open(encoding="utf-8")}
         pages = [json.loads(l) for l in open("pages.jsonl", encoding="utf-8")]
         meta = [json.loads(l) for l in open("meta.jsonl", encoding="utf-8")]

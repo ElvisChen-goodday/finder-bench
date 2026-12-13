@@ -37,6 +37,8 @@ with open(f"{OUT}/answers_mix679.jsonl", "w", encoding="utf-8") as f:
             "retrieved_doc_ids": r.get("doc_ids"),
             "answer": r.get("answer"),
             "judge": r.get("judge"),
+            "judge_mode": r.get("judge_mode"),
+            "judge_verdicts": r.get("judge_verdicts"),
             "judge_rounds": r.get("rounds"),
         }, ensure_ascii=False) + "\n")
 

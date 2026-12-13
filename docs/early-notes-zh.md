@@ -1,3 +1,6 @@
+> **历史工作日志（中文）**：数字与结论以英文 `README.md` 为准。
+> 本文记录当时的逐节实验过程，部分条目（如旧判官重解轮次、早期检索口径）已被后续结果取代。
+
 # finder_bench — FinDER 公开基准的页级检索库
 
 **边界**：本目录只针对 [FinDER](https://huggingface.co/datasets/Linq-AI-Research/FinDER) 公开基准（AMC 2025 论文的检索/问答数据集）。
