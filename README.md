@@ -152,9 +152,11 @@ python -m pip install -r requirements.txt
 export Q4_BASE=http://localhost:8001/v1 Q4_MODEL=<served model name> Q4_RPM=26
 export FINDER_HTML_DIR=10-k FINDER_MODELS=models     # defaults; override if your layout differs
 
-# 1. corpus: unzip the FinDER 10-K archive into ./10-k (one .html per filing)
+# 1. corpus (not shipped): the FinDER release ships 10-k.zip
 #    https://huggingface.co/datasets/Linq-AI-Research/FinDER  ->  10-k.zip
-python html2pages.py 10-k        # -> pages.jsonl   (positional: HTML dir, optional row limit)
+python html2pages.py --zip 10-k.zip      # -> pages.jsonl (unzips to a temp dir first)
+#    already unzipped?   python html2pages.py 10-k
+#    smoke test:         python html2pages.py --zip 10-k.zip --limit 5 --out smoke.jsonl
 python build_tables.py           # -> tables_structured.jsonl / rowlabels.jsonl / page_nums.pkl
 python build_index.py            # -> vectors.npy   (positional: maxlen=1024, batch=32)
 
@@ -188,7 +190,8 @@ Three things that are easy to get wrong:
 
 - `test_locked.jsonl` comes from `build_train.py`. The older `sample_qual.py` only draws a
   200-question stratified sample for diagnostics and produces neither 574 nor 105 questions.
-- `html2pages.py` takes the HTML directory positionally; it does not read a zip.
+- `html2pages.py` writes `pages.jsonl` in the working directory unless `--out` says otherwise;
+  `build_index.py` and `build_tables.py` read `./pages.jsonl` next, so keep the default.
 - `items_mixed.jsonl` has to be built by `make_mixed.py`; without it `run_batch.py` has nothing
   to read.
 

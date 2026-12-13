@@ -5,12 +5,19 @@
   2. 单元格内文本直接相连（`1,445` + `.1` → `1,445.1`），单元格间用 `|` 分隔
   3. 页 = 约 3,600 字符（A15 页中位 3,823），**不切断表格**
 
-用法：python html2pages.py <root> [limit]
-输出：pages.jsonl  {doc_id, ticker, year, page, nchars, n_tables, text}
+用法：
+  python html2pages.py --zip 10-k.zip          # 官方发布就是 zip，直接跑
+  python html2pages.py 10-k                    # 已解压：给 HTML 目录
+  python html2pages.py 10-k --limit 5          # 冒烟：只处理前 5 份
+输出：pages.jsonl  {doc_id, ticker, year, page, nchars, n_tables, text}（--out 可改）
 """
+import argparse
 import json
+import os
 import re
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
 import lxml.html as LH
@@ -164,14 +171,37 @@ def paginate(blocks, target=TARGET):
 
 
 def main():
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
-    limit = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    ap = argparse.ArgumentParser(
+        description="Split EDGAR 10-K HTML into page-level records (one JSON line per page).")
+    ap.add_argument("dir", nargs="?", default=None,
+                    help="directory of .html filings (positional; default '.')")
+    ap.add_argument("--zip", dest="zip_path", default=None,
+                    help="a .zip of the filings, as the FinDER release ships it; "
+                         "extracted to a temporary directory")
+    ap.add_argument("--out", default="pages.jsonl", help="output file (default pages.jsonl)")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="only the first N filings — use for a smoke test")
+    a = ap.parse_args()
+
+    if a.zip_path:
+        if not os.path.exists(a.zip_path):
+            ap.error(f"--zip {a.zip_path} does not exist")
+        root = Path(tempfile.mkdtemp(prefix="finder_10k_"))
+        with zipfile.ZipFile(a.zip_path) as z:
+            z.extractall(root)
+        print(f"解压 {a.zip_path} → {root}")
+    else:
+        root = Path(a.dir or ".")
+    if not root.exists():
+        ap.error(f"HTML directory not found: {root}")
+
+    limit = a.limit
     htmls = sorted(list(root.rglob("*.html")) + list(root.rglob("*.htm")))
     if limit:
         htmls = htmls[:limit]
-    print(f"HTML {len(htmls)}")
+    print(f"HTML {len(htmls)}｜root {root}")
     st = {"files": 0, "pages": 0, "chars": 0, "tbl_pages": 0}
-    with Path("pages.jsonl").open("w", encoding="utf-8") as f:
+    with Path(a.out).open("w", encoding="utf-8") as f:
         for i, p in enumerate(htmls, 1):
             stem = p.stem
             parts = stem.split("_")
