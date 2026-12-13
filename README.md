@@ -1,0 +1,212 @@
+# FinDER page-level RAG benchmark — reproduction and improvements
+
+A from-scratch reproduction of the **FinDER** benchmark (Choi et al., ICLR'25 *Advances in
+Financial AI*, [arXiv 2504.15800](https://arxiv.org/abs/2504.15800)) on a **page-level** corpus,
+plus a router, two rerankers and an ablation trail of what did and did not work.
+
+**Headline (679 held-out questions, 30 companies never seen in training):**
+RAGAS `answer_correctness` **0.464** overall — **0.461** on the 574 narrative questions vs
+**0.3006** reported by the paper for qualitative questions, and **0.481** on the 105 numeric
+questions vs **0.2282** for quantitative ones.
+On the numeric subset our hard metric is **Tol 24.8% / EM 22.9%**.
+
+---
+
+## 1. What this repo contains
+
+| | |
+|---|---|
+| Corpus | 497 real 10-K filings → **77,082 pages** (251 MB of text), 54,413 GFM tables |
+| Retrieval | BGE-M3 page vectors + entity-scoped BM25, reranked by a 0.6B cross-encoder |
+| Routing | DeBERTa-v3-small (two variants averaged, 8 ms/question, no LLM call) |
+| Evaluation | RAGAS four metrics (batched implementation) + Tol/EM for numeric answers |
+| Test split | 574 narrative + 105 numeric = **679 questions from 30 held-out companies** |
+
+The corpus itself, the model weights and the FinDER labels are **not** in this repo — see
+[§5](#5-reproducing) and [LICENSE](LICENSE).
+
+## 2. Results
+
+Held-out test set, mixed 679 questions, router decides per question (no pre-sorting).
+
+| Metric | All 679 | Narrative 574 | Numeric 105 |
+|---|---|---|---|
+| faithfulness | 0.901 | 0.905 | 0.884 |
+| context_recall | 0.569 | 0.588 | 0.461 |
+| context_precision | 0.651 | 0.696 | 0.404 |
+| answer_correctness | **0.464** | **0.461** | **0.481** |
+| Tol / EM (numeric only) | — | — | **24.8% / 22.9%** |
+
+### Versus the paper (RAGAS against RAGAS)
+
+| Subset | Metric | Ours | Paper | Δ |
+|---|---|---|---|---|
+| narrative (vs *qualitative*) | answer_correctness | **0.461** | 0.3006 | **+16.0 pp** |
+| narrative | faithfulness | 0.905 | 85.46 | +5.0 pp |
+| numeric (vs *quantitative*) | answer_correctness | **0.481** | 0.2282 | **+25.3 pp** |
+| numeric | faithfulness | 0.884 | 81.66 | +6.7 pp |
+
+**Caveats that apply to every row above.** The paper's judge model is undisclosed; ours is
+Qwen4-35B-A3B, so the gap cannot be read as a precise system difference. Our batched
+faithfulness implementation is measured ~0.103 looser than stock `ragas` on the same 10
+samples, so 0.905 ≈ 0.80 on the official scale — i.e. **on par** with the paper's 85.46, not
+ahead. `answer_correctness` implementation difference is ±0.04 and direction-unstable, so it is
+not adjusted.
+
+> Do **not** discount our RAGAS scores with our own Tol numbers. RAGAS is lenient on numeric
+> answers (the same answers score 0.463 RAGAS vs 0.257 Tol), but the paper is evaluated with
+> RAGAS too — that leniency is a property of the metric, borne equally by both sides.
+> Tol/EM are reported only as an internal vertical axis and never enter the paper comparison.
+
+### Retrieval-only ablation (448 narrative questions with a locatable gold page)
+
+| Ranker / candidate pool | R@1 | R@3 | R@5 |
+|---|---|---|---|
+| dense top-60 + RRF fusion (baseline) | 27.9% | 46.9% | 54.5% |
+| dense top-60 + pure CE | 27.7% | 51.1% | 59.4% |
+| dense top-60 ∪ entity-scoped BM25 + pure CE | **28.8%** | **54.5%** | **63.8%** |
+| dense top-100 + pure CE (control) | 22.3% | 42.4% | 51.3% |
+
+### Routing ablation (679 held-out questions)
+
+| Router | numeric recall | narrative misroute | cost |
+|---|---|---|---|
+| keyword rules | 63.9% | — | 0 |
+| LLM (Qwen4, 6-shot) | 74.0% | 15.7% | 4 s / question |
+| BGE-M3 + logistic regression | 88.6% | 14.8% | 5 ms |
+| **DeBERTa-v3-small, two variants averaged** | **88.6%** | **6.3%** | **8 ms** |
+
+## 3. Architecture
+
+```
+10-K HTML ──html2pages.py──▶ pages.jsonl (77,082 pages, tables kept as GFM)
+                              │
+                              ├── build_index.py ──▶ vectors.npy (BGE-M3, 1024-d)
+                              ├── build_tables.py ─▶ page_nums / row labels
+                              └── entity.py ───────▶ company from XBRL registrant name + ticker
+
+query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; negative pages −0.10)
+      ─▶ ② route.py             (DeBERTa ×2 averaged, thr 0.5 → numeric | narrative)
+      ─▶ ③ candidates
+             narrative: dense top-60 ∪ entity-scoped BM25 top-60   (~87 pages)
+             numeric  : A15 dual path (table lane: dense/BM25/row-label RRF,
+                        text lane: dense/BM25 RRF)                    (~44 pages)
+      ─▶ ④ rerank: pure CE (no RRF fusion) → top-5
+             narrative → ce_narrative (Qwen3-Reranker-0.6B + LoRA r=16)
+             numeric   → reranker_number
+      ─▶ ⑤ answer
+             narrative: ≤90 words, quotes the source
+             numeric  : one arithmetic line, then a final `ANSWER: <number>` line,
+                        two-state judge (PASS/FIX) with up to 2 re-solve rounds
+      ─▶ ⑥ evaluation: RAGAS four metrics (all) + Tol/EM (numeric only)
+```
+
+## 4. Negative results (measured — do not repeat)
+
+| Attempt | Result |
+|---|---|
+| RRF fusion of dense and CE ranks | R@5 54.5% vs 59.4% for pure CE — fusion dilutes the reranker |
+| Expanding the dense pool to top-100 | R@5 −8.1 pp; extra candidates crowd out the gold page |
+| Keyword-rule router | precision 31.9% / recall 63.9% |
+| LLM self-reported confidence for routing | useless — false negatives and true positives both report 0.8 |
+| Strong-marker rule as a recall bias | numeric Tol 21.0% → 21.9% only |
+| "Write the formula first" routing prompt | recall 40%; the model answers `NONE` |
+| One unified contract with `ANSWER:` **first** | Tol collapsed to 4.8% — it forces a guess before the arithmetic |
+| One unified contract, `ANSWER:` last + ≤90 words | Tol 3.8% — still worse than the per-route contract |
+| Balanced class weights (dropping the 1.6× numeric bias) | at equal recall, narrative misroutes 55 vs 48 — the bias was not the cause |
+
+## 5. Reproducing
+
+Every script is single-file Python. Import graph:
+
+```
+html2pages.py ──▶ pages.jsonl            (needs the 10-K HTML tree)
+build_index.py ─▶ vectors.npy            (BGE-M3)
+build_tables.py ▶ page_nums.pkl, rowlabels.jsonl, tables_structured.jsonl
+entity.py ──────▶ company recognition     (used by everything downstream)
+search.py ──────▶ dense retrieval         (library)
+dualpath.py ────▶ A15 dual-path retrieval (library, imports pilot_a15)
+route.py ───────▶ router                  (llm | clf | deberta)
+run_batch.py ───▶ two-phase runner        (GPU retrieval+CE, then API generation)
+ragas_batch.py ─▶ RAGAS scoring           (batched)
+rescore.py ─────▶ results/metrics.json    (from the shipped files)
+```
+
+```bash
+# 1. corpus (not shipped): download the FinDER 10-K zip from the dataset release
+#    https://huggingface.co/datasets/Linq-AI-Research/FinDER  →  10-k.zip
+python html2pages.py --zip 10-k.zip --out pages.jsonl
+python build_index.py            # BGE-M3 page vectors (~61 pages/s on a 16 GB GPU)
+python build_tables.py           # page_nums.pkl / rowlabels.jsonl
+
+# 2. rerankers (not shipped): train the narrative LoRA, or point CE_PATH at your own
+python train_ce.py               # Qwen3-Reranker-0.6B + LoRA r=16, 14,890 pairs
+
+# 3. questions: fetch the FinDER parquet, then rebuild the held-out split
+python sample_qual.py            # 574 narrative questions from 30 held-out companies
+python prep_pools.py             # 105 numeric questions
+
+# 4. run the pipeline (GPU for retrieval+CE, API for generation)
+export ROUTE_MODE=deberta ROUTE_DEB_THR=0.5
+python run_batch.py --items items_mixed.jsonl --n 679 --tag mix679 \
+       --route auto --pool auto --rank ce --judge
+python ragas_batch.py --arm mix679 --n 679 --gold gold_mixed.jsonl --chunk 15
+
+# 5. verify the scoring logic with no data at all
+python selftest.py               # 22/22 passed
+python rescore.py                # rebuilds results/metrics.json from the shipped files
+```
+
+Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pairs/s) and a
+26 requests/minute LLM endpoint for generation and judging.
+
+## 6. Shipped artifacts
+
+| File | Produced by | Contents |
+|---|---|---|
+| `results/answers_mix679.jsonl` | `run_batch.py` → `export_results.py` | our answers, routing decision, retrieved doc ids (no page text) |
+| `results/ragas_mix679.jsonl` | `ragas_batch.py` | per-question RAGAS scores |
+| `results/routing_mix679.jsonl` | `export_results.py` | route + pool + subset boolean per id |
+| `results/metrics.json` | `rescore.py` | every number quoted in this README |
+| `architecture.html` | hand-built SVG | the diagram described in §3 |
+
+Question text, gold answers, page text and model weights are deliberately excluded — see
+[LICENSE](LICENSE). Chinese working logs (early retrieval notes, full per-section results) are
+kept under [`docs/`](docs/) for provenance; the English README is the authoritative summary.
+
+## 7. Limitations
+
+- **Numeric accuracy is the weak point**: Tol 24.8%. Errors are wrong row / wrong fiscal year,
+  not wrong arithmetic; the two-state judge cannot see them (53 FIX verdicts, 16 re-solve
+  rounds, no measurable recovery).
+- **Gold page in top-5 only 46%** of the time on the numeric subset — retrieval, not generation,
+  is the binding constraint there.
+- **`context_precision` 0.404 on numeric questions** reflects a construct mismatch (table pages
+  judged against prose answers), not a retrieval failure.
+- **Same-model judging**: generation and RAGAS judging both use Qwen4; no third-party judge
+  cross-check has been run.
+- **The full 5,703 questions are not reported**: 4,246 of them share companies with the
+  reranker's training data, so they would be contaminated. Only the 679-question held-out split
+  is clean.
+- **Entity misses** (~20% of the full dataset) fall back to unrestricted dense retrieval; that
+  path is diagnosed but not improved.
+
+## 8. Citation
+
+If you use the benchmark, cite the original authors:
+
+```bibtex
+@inproceedings{choi2025finder,
+  title     = {FINDER: Financial Dataset for Question Answering and Evaluating Retrieval-Augmented Generation},
+  author    = {Choi, Chanyeol and Kwon, Jihoon and Ha, Jaeseon and Choi, Hojun and Kim, Chaewoon and Lee, Yongjae and Sohn, Jy-yong and Lopez-Lira, Alejandro},
+  booktitle = {ICLR 2025 Advances in Financial AI},
+  year      = {2025},
+  note      = {arXiv:2504.15800}
+}
+```
+
+## 9. License
+
+Code: MIT (see [LICENSE](LICENSE)). The FinDER dataset and the 10-K filings remain the property
+of their original authors and the SEC respectively; nothing derived from them is redistributed
+here.

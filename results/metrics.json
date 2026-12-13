@@ -1,0 +1,39 @@
+{
+  "n_questions": 679,
+  "n_numeric_subset": 105,
+  "n_narrative_subset": 574,
+  "ragas": {
+    "all": {
+      "faithfulness": 0.9013617130701074,
+      "context_recall": 0.5685122846389415,
+      "context_precision": 0.6506691501103735,
+      "answer_correctness": 0.463802096818786
+    },
+    "narrative_subset": {
+      "faithfulness": 0.9045185553896358,
+      "context_recall": 0.5882397267850229,
+      "context_precision": 0.6961737472766867,
+      "answer_correctness": 0.46060003021048146
+    },
+    "numeric_subset": {
+      "faithfulness": 0.8841043083900227,
+      "context_recall": 0.46066893424036287,
+      "context_precision": 0.40378250591016557,
+      "answer_correctness": 0.481306727610852
+    }
+  },
+  "numeric_hard_metrics": {
+    "n": 105,
+    "answer_line_coverage": 0.819047619047619,
+    "tol_hit_rate": 0.24761904761904763,
+    "em_hit_rate": 0.22857142857142856
+  },
+  "routing": {
+    "routed_numeric": 129,
+    "true_numeric_among_routed": 93,
+    "precision_on_numeric_route": 0.7209302325581395,
+    "recall_on_numeric_subset": 0.8857142857142857,
+    "narrative_misrouted": 36,
+    "narrative_misroute_rate": 0.0627177700348432
+  }
+}

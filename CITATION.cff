@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: "If you use the benchmark, cite the original FinDER paper. Cite this software if you build on the pipeline."
+title: "FinDER page-level RAG benchmark: reproduction, router and rerankers"
+type: software
+authors:
+  - family-names: "Chen"
+    given-names: "Elvis"
+repository-code: "https://github.com/ElvisChen-goodday/finder-bench"
+license: MIT
+keywords:
+  - financial question answering
+  - retrieval-augmented generation
+  - RAGAS
+  - information retrieval
+preferred-citation:
+  type: conference-paper
+  title: "FINDER: Financial Dataset for Question Answering and Evaluating Retrieval-Augmented Generation"
+  authors:
+    - family-names: "Choi"
+      given-names: "Chanyeol"
+    - family-names: "Kwon"
+      given-names: "Jihoon"
+    - family-names: "Ha"
+      given-names: "Jaeseon"
+    - family-names: "Choi"
+      given-names: "Hojun"
+    - family-names: "Kim"
+      given-names: "Chaewoon"
+    - family-names: "Lee"
+      given-names: "Yongjae"
+    - family-names: "Sohn"
+      given-names: "Jy-yong"
+    - family-names: "Lopez-Lira"
+      given-names: "Alejandro"
+  conference:
+    name: "ICLR 2025 Advances in Financial AI"
+  year: 2025
+  notes: "arXiv:2504.15800"

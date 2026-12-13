@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FinDER page-level RAG — architecture</title>
+<style>
+  body { margin: 0; padding: 24px; background: #0d1117; color: #e6edf3;
+         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  svg { max-width: 1180px; width: 100%; height: auto; display: block; }
+  .t { font-size: 13.5px; fill: #e6edf3; }
+  .t2 { font-size: 12px; fill: #9aa4ae; }
+  .h { font-size: 11px; fill: #58a6ff; letter-spacing: .09em; font-weight: 600; }
+  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  .k { fill: #e6edf3; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1180 900" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+      <path d="M0,0 L7,3.2 L0,6.4 z" fill="#58a6ff"/>
+    </marker>
+  </defs>
+
+  <!-- ===== offline build ===== -->
+  <text class="h" x="24" y="24">OFFLINE BUILD (once)</text>
+
+  <rect x="24" y="36" width="330" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="40" y="60">497 10-K filings → 77,082 pages</text>
+  <text class="t2" x="40" y="80">html2pages.py · block split, tables kept as GFM</text>
+  <text class="t2" x="40" y="98">251 MB text · 54,413 tables · median 3,318 chars</text>
+  <text class="t2 mono" x="40" y="118">pages.jsonl</text>
+
+  <rect x="376" y="36" width="252" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="392" y="60">Dense index</text>
+  <text class="t2" x="392" y="80">BGE-M3 CLS → 1024-d → fp16</text>
+  <text class="t2 mono" x="392" y="100">vectors.npy 77,082×1024</text>
+  <text class="t2" x="392" y="118">61 pages/s on one 16 GB GPU</text>
+
+  <rect x="650" y="36" width="252" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="666" y="60">Tables + row labels</text>
+  <text class="t2" x="666" y="80">46,118 tables / 424,375 rows</text>
+  <text class="t2 mono" x="666" y="100">tables_structured.jsonl</text>
+  <text class="t2 mono" x="666" y="118">rowlabels.jsonl · page_nums.pkl</text>
+
+  <rect x="924" y="36" width="232" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="940" y="60">Entity recognition</text>
+  <text class="t2" x="940" y="80">XBRL registrant name + ticker table</text>
+  <text class="t2" x="940" y="100">200-question probe: 80% hit</text>
+  <text class="t2 mono" x="940" y="118">entity.py</text>
+
+  <!-- ===== query path ===== -->
+  <text class="h" x="24" y="176">QUERY PATH (per question, 679 held out)</text>
+
+  <rect x="24" y="190" width="150" height="62" rx="8" fill="#1f2937" stroke="#58a6ff"/>
+  <text class="t" x="40" y="212">Question</text>
+  <text class="t2" x="40" y="230">574 narrative</text>
+  <text class="t2" x="40" y="246">105 numeric</text>
+
+  <rect x="200" y="190" width="196" height="56" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="216" y="212">① Entity + page filters</text>
+  <text class="t2" x="216" y="230">+0.15 in-company, −0.10 negative</text>
+
+  <rect x="422" y="186" width="210" height="64" rx="8" fill="#1c2333" stroke="#58a6ff"/>
+  <text class="t" x="438" y="208">② Route (the only fork)</text>
+  <text class="t2" x="438" y="226">DeBERTa-v3-small ×2, thr 0.5</text>
+  <text class="t2 mono" x="438" y="243">8 ms · no LLM call</text>
+
+  <!-- narrative lane -->
+  <rect x="24" y="296" width="1132" height="110" rx="8" fill="#0f2417" stroke="#3fb950"/>
+  <text class="t" x="40" y="320">③a Narrative lane — 574 questions</text>
+  <text class="t2" x="40" y="342">pool: dense top-60 ∪ entity-scoped BM25 top-60  (~87 pages, de-duplicated)</text>
+  <text class="t2" x="40" y="362">rerank: pure CE with ce_narrative — Qwen3-Reranker-0.6B + LoRA r=16, top-5, no RRF fusion</text>
+  <text class="t2" x="40" y="382">answer: ≤90 words, quotes the source, no judge</text>
+  <text class="t2 k" x="40" y="398">retrieval R@5 63.8% on the 448 narrative questions with a locatable gold page</text>
+
+  <!-- numeric lane -->
+  <rect x="24" y="424" width="1132" height="132" rx="8" fill="#241c0f" stroke="#d29922"/>
+  <text class="t" x="40" y="448">③b Numeric lane — 105 questions</text>
+  <text class="t2" x="40" y="470">pool: A15 dual path — table lane (dense + BM25 + row-label, RRF) and text lane (dense + BM25, RRF), ≈44 pages</text>
+  <text class="t2" x="40" y="490">rerank: pure CE with reranker_number, top-5</text>
+  <text class="t2" x="40" y="510">answer: one arithmetic line, then a final line <tspan class="mono k">ANSWER: &lt;number&gt;</tspan></text>
+  <text class="t2" x="40" y="530">judge: two-state PASS/FIX, up to 2 re-solve rounds (recovers ~0 in practice — see README §7)</text>
+  <text class="t2 k" x="40" y="548">Tol 24.8% / EM 22.9% — errors are wrong row or wrong fiscal year, not wrong arithmetic</text>
+
+  <!-- shared output + evaluation -->
+  <rect x="24" y="574" width="1132" height="112" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="40" y="598">④ Shared output and evaluation</text>
+  <text class="t2 mono" x="40" y="620">{answer, route, confidence, retrieved_doc_ids}  ·  5 pages ≈ 4.1k tokens of context</text>
+  <text class="t2" x="40" y="640">RAGAS ×4 on all 679 questions (batched, 4 calls per question) — the axis the paper also uses</text>
+  <text class="t2" x="40" y="660">Tol/EM only on the 105 numeric questions (internal vertical axis, never compared against the paper)</text>
+  <text class="t2 mono" x="40" y="678">results/metrics.json ← rescore.py</text>
+
+  <!-- arrows -->
+  <g stroke="#58a6ff" stroke-width="1.6" fill="none">
+    <path d="M174,218 L196,218" marker-end="url(#a)"/>
+    <path d="M396,218 L418,218" marker-end="url(#a)"/>
+    <path d="M527,250 L527,292" marker-end="url(#a)"/>
+    <path d="M527,406 L527,420" marker-end="url(#a)"/>
+    <path d="M527,556 L527,570" marker-end="url(#a)"/>
+  </g>
+
+  <!-- ===== results ===== -->
+  <text class="h" x="24" y="726">RESULT — 679 held-out questions, 30 companies never seen in training</text>
+
+  <rect x="24" y="740" width="274" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="40" y="764">RAGAS, all 679</text>
+  <text class="t2 mono k" x="40" y="790">faithfulness       0.901</text>
+  <text class="t2 mono k" x="40" y="810">context_recall     0.569</text>
+  <text class="t2 mono k" x="40" y="830">context_precision  0.651</text>
+  <text class="t2 mono k" x="40" y="850">answer_correctness 0.464</text>
+
+  <rect x="318" y="740" width="274" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="334" y="764">answer_correctness vs paper</text>
+  <text class="t2" x="334" y="790">narrative  0.461  vs 0.3006</text>
+  <text class="t2" x="334" y="810">numeric    0.481  vs 0.2282</text>
+  <text class="t2" x="334" y="834">same metric on both sides; the</text>
+  <text class="t2" x="334" y="850">paper's judge model is undisclosed</text>
+
+  <rect x="612" y="740" width="274" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="628" y="764">Router, per question</text>
+  <text class="t2" x="628" y="790">numeric recall     88.6%</text>
+  <text class="t2" x="628" y="810">narrative misroute  6.3%</text>
+  <text class="t2" x="628" y="830">LLM router: 74.0% / 15.7%</text>
+  <text class="t2" x="628" y="850">cost: 8 ms vs 4 s per question</text>
+
+  <rect x="906" y="740" width="250" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
+  <text class="t" x="922" y="764">Binding constraint</text>
+  <text class="t2" x="922" y="790">numeric accuracy 24.8%</text>
+  <text class="t2" x="922" y="810">wrong row / wrong fiscal year</text>
+  <text class="t2" x="922" y="830">gold page in top-5 only 46%</text>
+  <text class="t2" x="922" y="850">retrieval binds before generation</text>
+</svg>
+</body>
+</html>

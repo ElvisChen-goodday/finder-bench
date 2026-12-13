@@ -1,0 +1,70 @@
+__pycache__/
+*.pyc
+*.log
+
+# secrets
+.q4key
+*.key
+.env
+*.secret
+
+# data / corpora (fetch separately, see README)
+*.npy
+*.npz
+*.pkl
+pages.jsonl
+meta.jsonl
+vectors.npy
+tables_structured.jsonl
+rowlabels.jsonl
+page_nums.pkl
+names.json
+finder.parquet
+10-k.zip
+prep_pools.jsonl
+q_meta.jsonl
+q_vectors.npy
+
+# benchmark labels (FinDER licence: do not redistribute)
+test_locked.jsonl
+test_num.jsonl
+gold_mixed.jsonl
+items_mixed.jsonl
+gold_numbers.jsonl
+sampled_qual*.jsonl
+finder_paper.pdf
+finder_paper.txt
+
+# model weights
+ce_narrative/
+deberta_route/
+deberta_bal/
+route_clf.pkl
+models/
+
+# intermediate run files (only results/ is shipped)
+arm_*.jsonl
+cand_*.jsonl
+batch_*.jsonl
+batch_summary_*.json
+check_*.jsonl
+mcnemar.jsonl
+train_pairs.jsonl
+train_pairs.jsonl.gz
+route_ds.jsonl
+route_cache.json
+test_num_fn.jsonl
+pool_result_local.jsonl
+pure_ce_448.jsonl
+pilot_a15.json
+pilot_numeric.json
+big.json
+p.json
+t.json
+v.json
+*.html
+!architecture.html
+
+# keep the shipped evidence
+!results/*.jsonl
+!results/*.json

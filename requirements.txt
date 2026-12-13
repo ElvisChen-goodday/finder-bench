@@ -1,0 +1,16 @@
+# Tested on Windows 11 + Python 3.11, one 16 GB consumer GPU (RTX 5070 Ti).
+# CUDA wheels: install torch first from the matching index, e.g.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+torch>=2.4
+transformers>=4.44
+peft>=0.12                 # ce_narrative / reranker_number are LoRA adapters
+accelerate>=0.30
+sentencepiece>=0.2
+numpy>=1.26
+scipy>=1.11                # bootstrap CIs in the comparison scripts
+scikit-learn>=1.3          # logistic-regression router baseline
+pyarrow>=15                # finder.parquet
+openai>=1.30               # generation + judging endpoint (OpenAI-compatible)
+httpx>=0.27                # must be built with trust_env=False for LAN endpoints
+lxml>=5.2                  # html2pages.py
+tqdm>=4.66
