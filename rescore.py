@@ -82,8 +82,19 @@ def main():
             "tol_hit_rate": t / n, "em_hit_rate": e / n,
         }
     else:
-        metrics["numeric_hard_metrics"] = None
-        print(f"[skip] Tol/EM: labels not found at {a.labels} (see README for the download)")
+        # Never null out the paper-facing numbers: carry the shipped values through and say so.
+        prev = None
+        if os.path.exists(a.out):
+            prev = json.load(open(a.out, encoding="utf-8")).get("numeric_hard_metrics")
+        metrics["numeric_hard_metrics"] = prev
+        metrics["note"] = (f"labels not found at {a.labels}: Tol/EM were NOT recomputed. "
+                           f"The block above is carried over from {a.out}.")
+        print(f"[skip] Tol/EM: labels not found at {a.labels}\n"
+              f"       carrying over the shipped values; writing {a.out} unchanged in that block.\n"
+              f"       To recompute: fetch the FinDER labels (README §5).")
+        if a.out == ap.get_default("out"):
+            a.out = "results/metrics_nolabel.json"
+            print(f"       -> writing a partial copy to {a.out} (results/metrics.json left alone)")
 
     json.dump(metrics, open(a.out, "w"), indent=2)
     print(json.dumps(metrics, indent=2))

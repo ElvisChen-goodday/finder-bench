@@ -14,9 +14,9 @@ import entity as E
 import search as S
 from eval_rerank import NEG, ce_scores, load_ce, probes
 
-CFG_MODELS = {"narrative": ("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base"),
-              "base": ("D:/RAG/table_qa/models/qwen3_reranker_base", None),
-              "number": ("D:/RAG/table_qa/models/qwen3_reranker_number", None)}
+CFG_MODELS = {"narrative": ("./ce_narrative", "models/qwen3_reranker_base"),
+              "base": ("models/qwen3_reranker_base", None),
+              "number": ("models/qwen3_reranker_number", None)}
 
 
 def main():

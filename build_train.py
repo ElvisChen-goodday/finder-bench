@@ -4,9 +4,10 @@
 候选范围：实体命中的报告全页 ∪ 全库稠密 top-60（覆盖金标 82%）。
 
 输出：
-  test_locked.jsonl   30 家留出公司的 594 题（训练永不接触）
+  test_locked.jsonl   30 家留出公司的论述题（本次切分 574 题，训练永不接触；
+                      具体条数取决于实体识别结果，换语料会变，以 print 的"测试 N"为准）
   train_pairs.jsonl   {query, doc, label}  1 正 + 2 硬负 + 2 随机负
-  label_report.json   统计
+  label_report.json   统计（含 holdout_tickers，后续脚本共用这份切分）
 """
 import collections
 import json

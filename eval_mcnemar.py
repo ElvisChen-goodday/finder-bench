@@ -15,8 +15,8 @@ import numpy as np
 
 from eval_rerank import NEG, ce_scores, load_ce, probes
 
-MODELS = {"base": ("D:/RAG/table_qa/models/qwen3_reranker_base", None),
-          "narrative": ("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base")}
+MODELS = {"base": ("models/qwen3_reranker_base", None),
+          "narrative": ("./ce_narrative", "models/qwen3_reranker_base")}
 
 
 def mcnemar(b, c):

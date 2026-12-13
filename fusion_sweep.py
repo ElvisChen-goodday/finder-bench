@@ -37,8 +37,8 @@ bad = np.array([bool(NEGP.search(p["text"])) or (p["n_tables"] == 0 and len(p["t
 import torch
 from eval_rerank import ce_scores, load_ce
 
-MODELS = {"narrative": ("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base"),
-          "number": ("D:/RAG/table_qa/models/qwen3_reranker_number", None)}
+MODELS = {"narrative": ("./ce_narrative", "models/qwen3_reranker_base"),
+          "number": ("models/qwen3_reranker_number", None)}
 
 items = {json.loads(l)["qid"]: json.loads(l) for l in open("test_num.jsonl", encoding="utf-8")}
 

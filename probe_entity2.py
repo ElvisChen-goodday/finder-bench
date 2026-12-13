@@ -22,7 +22,7 @@ SUFFIX = re.compile(r",?\s*(Inc\.?|Incorporated|Corp\.?|Corporation|Company|Co\.
 
 def load_names():
     out = {}
-    for f in sorted(Path("D:/RAG/data/finder/10k").glob("*.html")):
+    for f in sorted(Path("10-k").glob("*.html")):
         raw = f.read_bytes()
         m = PAT.search(raw)
         if m:

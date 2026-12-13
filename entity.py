@@ -4,6 +4,7 @@
 """
 import html
 import json
+import os
 import re
 from pathlib import Path
 
@@ -16,17 +17,31 @@ SUFFIX = re.compile(r",?\s*(Inc\.?|Incorporated|Corp\.?|Corporation|Company|Co\.
                     r"International|Industries|Enterprises|Systems|Brands|Resources|Solutions)\b", re.I)
 
 
-def load_names(root="D:/RAG/data/finder/10k"):
+def load_names(root=None):
+    """Company registrant names, cached in names.json.
+
+    Raises instead of returning an empty table: an empty entity table makes retrieval
+    look healthy while silently losing the in-company boost.
+    """
+    root = Path(root or os.environ.get("FINDER_HTML_DIR", "10-k"))
     cache = Path("names.json")
     if cache.exists():
         got = json.loads(cache.read_text(encoding="utf-8"))
         if len(got) >= 400:
             return got
+    files = sorted(root.glob("*.html"))
+    if not files:
+        raise FileNotFoundError(
+            f"no filing HTML under {root.resolve()} and no usable names.json beside the scripts.\n"
+            f"  set FINDER_HTML_DIR to the FinDER 10-K tree (see README §5)")
     out = {}
-    for f in sorted(Path(root).glob("*.html")):
+    for f in files:
         m = PAT.search(f.read_bytes())
         if m:
             out[f.stem] = html.unescape(m.group(1).decode("utf-8", "ignore")).replace("\xa0", " ").strip()
+    if not out:
+        raise ValueError(f"found {len(files)} HTML files under {root.resolve()} but none carried "
+                         f"dei:EntityRegistrantName — wrong corpus?")
     cache.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     return out
 

@@ -33,9 +33,14 @@ Held-out test set, mixed 679 questions, router decides per question (no pre-sort
 |---|---|---|---|
 | faithfulness | 0.901 | 0.905 | 0.884 |
 | context_recall | 0.569 | 0.588 | 0.461 |
-| context_precision | 0.651 | 0.696 | 0.404 |
+| context_precision | 0.651 (n=604) | 0.696 (n=510) | 0.404 (n=94) |
 | answer_correctness | **0.464** | **0.461** | **0.481** |
 | Tol / EM (numeric only) | — | — | **24.8% / 22.9%** |
+
+`context_precision` is averaged over 604 of 679 questions: the judge discards a question
+when its relevance verdicts do not line up with the retrieved chunk list (`ragas_batch.py`),
+and 75 questions hit that path. The other three metrics cover all 679. Means are over the
+non-null subset, so that row is not on the same denominator as its neighbours.
 
 ### Versus the paper (RAGAS against RAGAS)
 
@@ -95,7 +100,8 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
              narrative → ce_narrative (Qwen3-Reranker-0.6B + LoRA r=16)
              numeric   → reranker_number
       ─▶ ⑤ answer
-             narrative: ≤90 words, quotes the source
+             narrative: prose with a quote; the prompt asks for ≤90 words but that is
+                        not enforced — measured mean 159, median 141, 377/574 over 90
              numeric  : one arithmetic line, then a final `ANSWER: <number>` line,
                         two-state judge (PASS/FIX) with up to 2 re-solve rounds
       ─▶ ⑥ evaluation: RAGAS four metrics (all) + Tol/EM (numeric only)
@@ -117,45 +123,77 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
 
 ## 5. Reproducing
 
-Every script is single-file Python. Import graph:
+Every script is single-file Python; paths come from `config.py` (`FINDER_HTML_DIR`,
+`FINDER_MODELS`) and are relative to the repo root, so no script carries an absolute path.
+`q4.py` raises if `Q4_BASE` is unset rather than guessing an endpoint. Import graph:
 
 ```
-html2pages.py ──▶ pages.jsonl            (needs the 10-K HTML tree)
-build_index.py ─▶ vectors.npy            (BGE-M3)
-build_tables.py ▶ page_nums.pkl, rowlabels.jsonl, tables_structured.jsonl
-entity.py ──────▶ company recognition     (used by everything downstream)
-search.py ──────▶ dense retrieval         (library)
-dualpath.py ────▶ A15 dual-path retrieval (library, imports pilot_a15)
-route.py ───────▶ router                  (llm | clf | deberta)
-run_batch.py ───▶ two-phase runner        (GPU retrieval+CE, then API generation)
-ragas_batch.py ─▶ RAGAS scoring           (batched)
-rescore.py ─────▶ results/metrics.json    (from the shipped files)
+html2pages.py ──────▶ pages.jsonl            (needs the 10-K HTML tree)
+build_index.py ─────▶ vectors.npy            (BGE-M3)
+build_tables.py ────▶ page_nums.pkl, rowlabels.jsonl, tables_structured.jsonl
+entity.py ──────────▶ company recognition     (used by everything downstream)
+build_train.py ─────▶ test_locked.jsonl (574) + train_pairs.jsonl + label_report.json
+make_ragnum.py ─────▶ test_num.jsonl (105)   (numeric questions, same holdout companies)
+make_mixed.py ──────▶ items_mixed.jsonl / gold_mixed.jsonl   (seed 42, interleaved)
+build_route_ds.py ──▶ route_ds.jsonl         (router training/eval set)
+search.py ──────────▶ dense retrieval         (library)
+dualpath.py ────────▶ A15 dual-path retrieval (library, imports pilot_a15)
+route.py ───────────▶ router                  (llm | clf | deberta)
+run_batch.py ───────▶ two-phase runner        (GPU retrieval+CE, then API generation)
+ragas_batch.py ─────▶ RAGAS scoring           (batched)
+export_results.py ──▶ results/*.jsonl         (strips question and page text)
+rescore.py ─────────▶ results/metrics.json    (from the shipped files)
 ```
 
 ```bash
-# 1. corpus (not shipped): download the FinDER 10-K zip from the dataset release
-#    https://huggingface.co/datasets/Linq-AI-Research/FinDER  →  10-k.zip
-python html2pages.py --zip 10-k.zip --out pages.jsonl
-python build_index.py            # BGE-M3 page vectors (~61 pages/s on a 16 GB GPU)
-python build_tables.py           # page_nums.pkl / rowlabels.jsonl
+# 0. environment — run everything from the repo root
+python -m pip install -r requirements.txt
+export Q4_BASE=http://localhost:8001/v1 Q4_MODEL=<served model name> Q4_RPM=26
+export FINDER_HTML_DIR=10-k FINDER_MODELS=models     # defaults; override if your layout differs
 
-# 2. rerankers (not shipped): train the narrative LoRA, or point CE_PATH at your own
-python train_ce.py               # Qwen3-Reranker-0.6B + LoRA r=16, 14,890 pairs
+# 1. corpus: unzip the FinDER 10-K archive into ./10-k (one .html per filing)
+#    https://huggingface.co/datasets/Linq-AI-Research/FinDER  ->  10-k.zip
+python html2pages.py 10-k        # -> pages.jsonl   (positional: HTML dir, optional row limit)
+python build_tables.py           # -> tables_structured.jsonl / rowlabels.jsonl / page_nums.pkl
+python build_index.py            # -> vectors.npy   (positional: maxlen=1024, batch=32)
 
-# 3. questions: fetch the FinDER parquet, then rebuild the held-out split
-python sample_qual.py            # 574 narrative questions from 30 held-out companies
-python prep_pools.py             # 105 numeric questions
+# 2. questions and the company-level split (needs finder.parquet from the dataset repo)
+python build_train.py            # -> test_locked.jsonl (574 narrative) + train_pairs.jsonl
+                                 #    + label_report.json, whose holdout_tickers every later
+                                 #      step reuses, so no company leaks across a boundary
+python make_ragnum.py            # -> test_num.jsonl (105 numeric, same held-out companies)
 
-# 4. run the pipeline (GPU for retrieval+CE, API for generation)
+# 3. rerankers: put Qwen3-Reranker-0.6B in ./models, then train the narrative adapter
+python train_ce.py               # -> ce_narrative/ (LoRA r=16, 14,890 pairs, ~33 min on 16 GB)
+
+# 4. router
+python build_route_ds.py         # -> route_ds.jsonl (5,703 rows: 5,024 train / 679 test)
+python train_deberta.py          # -> deberta_route/ + deberta_bal/ (~1 min)
+
+# 5. the 679-question mixed run, exactly as reported
+python make_mixed.py             # -> items_mixed.jsonl / gold_mixed.jsonl (seed 42, interleaved)
 export ROUTE_MODE=deberta ROUTE_DEB_THR=0.5
 python run_batch.py --items items_mixed.jsonl --n 679 --tag mix679 \
        --route auto --pool auto --rank ce --judge
 python ragas_batch.py --arm mix679 --n 679 --gold gold_mixed.jsonl --chunk 15
 
-# 5. verify the scoring logic with no data at all
-python selftest.py               # 22/22 passed
-python rescore.py                # rebuilds results/metrics.json from the shipped files
+# 6. results and checks
+python export_results.py         # -> results/*.jsonl
+python rescore.py                # -> results/metrics.json
+python selftest.py               # 22/22 passed, no data or GPU needed
 ```
+
+Three things that are easy to get wrong:
+
+- `test_locked.jsonl` comes from `build_train.py`. The older `sample_qual.py` only draws a
+  200-question stratified sample for diagnostics and produces neither 574 nor 105 questions.
+- `html2pages.py` takes the HTML directory positionally; it does not read a zip.
+- `items_mixed.jsonl` has to be built by `make_mixed.py`; without it `run_batch.py` has nothing
+  to read.
+
+If the FinDER labels are missing, `rescore.py` still recomputes the RAGAS aggregates and the
+routing statistics, but it does **not** blank the Tol/EM block: it carries the shipped values
+through, writes `results/metrics_nolabel.json`, and leaves `results/metrics.json` alone.
 
 Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pairs/s) and a
 26 requests/minute LLM endpoint for generation and judging.
@@ -176,6 +214,11 @@ kept under [`docs/`](docs/) for provenance; the English README is the authoritat
 
 ## 7. Limitations
 
+- **The narrative length cap is not enforced.** The prompt asks for ≤90 words; the shipped
+  answers average 159 words (median 141, and 377 of 574 exceed 90). Longer answers carry more
+  claims, which makes RAGAS `answer_correctness` and `faithfulness` somewhat more forgiving, so
+  the narrative comparison with the paper is **not** like-for-like on answer length. A hard
+  post-hoc cap or a stricter prompt is an open TODO, and fixing it would move the number down.
 - **Numeric accuracy is the weak point**: Tol 24.8%. Errors are wrong row / wrong fiscal year,
   not wrong arithmetic; the two-state judge cannot see them (53 FIX verdicts, 16 re-solve
   rounds, no measurable recovery).

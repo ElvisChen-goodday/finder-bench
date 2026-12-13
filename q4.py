@@ -10,7 +10,12 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = os.environ.get("Q4_BASE", "http://192.168.1.48:8001/v1")
+BASE = os.environ.get("Q4_BASE", "")
+if not BASE:
+    raise RuntimeError(
+        "Q4_BASE is not set. Point it at an OpenAI-compatible chat endpoint, e.g.\n"
+        "  export Q4_BASE=http://localhost:8001/v1   export Q4_MODEL=<served model name>\n"
+        "(generation and judging need it; retrieval/reranking scripts do not import this module)")
 MODEL = os.environ.get("Q4_MODEL", "Qwen4-35B-A3B-NVFP4")
 RPM = int(os.environ.get("Q4_RPM", "28"))       # 留 2 请求余量
 THINK = os.environ.get("Q4_THINK", "0") == "1"  # 默认关思考

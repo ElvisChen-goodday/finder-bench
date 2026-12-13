@@ -5,7 +5,7 @@ import time
 import torch
 from eval_rerank import INS, NO, TPL, YES, load_ce
 
-tok, mdl = load_ce("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base")
+tok, mdl = load_ce("./ce_narrative", "models/qwen3_reranker_base")
 pages = [json.loads(l)["text"] for l in open("pages.jsonl", encoding="utf-8")][:400]
 q = "What was the change in net sales between 2022 and 2023?"
 

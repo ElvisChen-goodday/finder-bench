@@ -96,7 +96,7 @@ def main():
     has_tbl = np.array([p["n_tables"] > 0 for p in pages])
     bad = np.array([bool(NEGP.search(p["text"])) or (p["n_tables"] == 0 and len(p["text"]) < 900)
                     for p in pages])
-    ce = load_ce("D:/RAG/table_qa/models/qwen3_reranker_number", None)
+    ce = load_ce("models/qwen3_reranker_number", None)
     print("[CE] number loaded", flush=True)
 
     out = open("arm_a15num.jsonl", "w", encoding="utf-8")

@@ -110,9 +110,9 @@ def main():
                     for p in pages])
 
     models = {
-        "base": ("D:/RAG/table_qa/models/qwen3_reranker_base", None),
-        "unified": ("D:/RAG/table_qa/models/qwen3_reranker_unified", None),
-        "narrative": ("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base"),
+        "base": ("models/qwen3_reranker_base", None),
+        "unified": ("models/qwen3_reranker_unified", None),
+        "narrative": ("./ce_narrative", "models/qwen3_reranker_base"),
     }
     loaded = {}
     for name, (path, base) in models.items():

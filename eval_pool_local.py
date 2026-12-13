@@ -19,9 +19,9 @@ AP.add_argument("--limit", type=int, default=0)
 AP.add_argument("--model", default="narrative")
 a = AP.parse_args()
 
-MODELS = {"narrative": ("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base"),
-          "base": ("D:/RAG/table_qa/models/qwen3_reranker_base", None),
-          "number": ("D:/RAG/table_qa/models/qwen3_reranker_number", None)}
+MODELS = {"narrative": ("./ce_narrative", "models/qwen3_reranker_base"),
+          "base": ("models/qwen3_reranker_base", None),
+          "number": ("models/qwen3_reranker_number", None)}
 tok, mdl = load_ce(*MODELS[a.model])
 print(f"[CE] {a.model} loaded", flush=True)
 

@@ -22,12 +22,6 @@
       "answer_correctness": 0.481306727610852
     }
   },
-  "numeric_hard_metrics": {
-    "n": 105,
-    "answer_line_coverage": 0.819047619047619,
-    "tol_hit_rate": 0.24761904761904763,
-    "em_hit_rate": 0.22857142857142856
-  },
   "routing": {
     "routed_numeric": 129,
     "true_numeric_among_routed": 93,
@@ -35,5 +29,11 @@
     "recall_on_numeric_subset": 0.8857142857142857,
     "narrative_misrouted": 36,
     "narrative_misroute_rate": 0.0627177700348432
+  },
+  "numeric_hard_metrics": {
+    "n": 105,
+    "answer_line_coverage": 0.819047619047619,
+    "tol_hit_rate": 0.24761904761904763,
+    "em_hit_rate": 0.22857142857142856
   }
 }

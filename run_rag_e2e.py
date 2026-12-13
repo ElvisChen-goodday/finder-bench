@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+import config
 import q4
 import route as R
 
@@ -34,9 +35,9 @@ SHOT_NUM = ("Q: A company reported net sales of $1,200 million in 2023 and $1,00
             "What was the percentage increase in net sales?\n"
             "A: (1200 - 1000) / 1000 * 100 = 20.0\nANSWER: 20.0")
 
-CE_PATH = {"number": "D:/RAG/table_qa/models/qwen3_reranker_number",
-           "narrative": "./ce_narrative"}
-CE_BASE = "D:/RAG/table_qa/models/qwen3_reranker_base"
+CE_PATH = {"number": config.CE_NUMBER,
+           "narrative": config.CE_NARRATIVE}
+CE_BASE = config.CE_BASE
 
 
 def main():

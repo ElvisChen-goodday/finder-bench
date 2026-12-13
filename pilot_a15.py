@@ -96,8 +96,8 @@ def main():
     bad = np.array([bool(NEGP.search(p["text"])) or (p["n_tables"] == 0 and len(p["text"]) < 900)
                     for p in pages])
 
-    ce_a15 = load_ce("D:/RAG/table_qa/models/qwen3_reranker_unified", None)
-    ce_our = load_ce("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base")
+    ce_a15 = load_ce("models/qwen3_reranker_unified", None)
+    ce_our = load_ce("./ce_narrative", "models/qwen3_reranker_base")
     print("[CE] loaded", flush=True)
 
     hits = {"A15": {1: 0, 3: 0, 5: 0}, "O": {1: 0, 3: 0, 5: 0}}

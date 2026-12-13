@@ -100,8 +100,8 @@ def main():
                     for p in pages])
     has_tbl = np.array([p["n_tables"] > 0 for p in pages])
 
-    ces = {"narr": load_ce("./ce_narrative", "D:/RAG/table_qa/models/qwen3_reranker_base"),
-           "unif": load_ce("D:/RAG/table_qa/models/qwen3_reranker_unified", None)}
+    ces = {"narr": load_ce("./ce_narrative", "models/qwen3_reranker_base"),
+           "unif": load_ce("models/qwen3_reranker_unified", None)}
     print("[CE] both loaded", flush=True)
 
     hits = {k: {1: 0, 3: 0, 5: 0} for k in ("A", "B", "C", "D")}

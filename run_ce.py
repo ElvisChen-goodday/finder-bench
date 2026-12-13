@@ -18,11 +18,12 @@ from pathlib import Path
 
 import numpy as np
 
+import config
 import entity as E
 import q4
 import search as S
 
-RR = os.environ.get("CE_MODEL", "D:/RAG/table_qa/models/qwen3_reranker_base")
+RR = os.environ.get("CE_MODEL", config.CE_BASE)
 TPL = ("<|im_start|>system\nJudge whether the Document meets the requirements based on the Query "
        "and the Instruct provided. Note that the answer can only be \"yes\" or \"no\"."
        "<|im_end|>\n<|im_start|>user\n<Instruct>: {ins}\n<Query>: {q}\n<Document>: {d}"
