@@ -103,8 +103,12 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
              narrative: prose with a quote. The prompt asks for ≤90 words and the model
                         did not comply — measured over the 550 questions routed to this
                         lane: mean 163 words, median 148, 367/550 above 90 (max 452)
-             numeric  : one arithmetic line, then a final `ANSWER: <number>` line,
-                        two-state judge (PASS/FIX) with up to 2 re-solve rounds
+             numeric  : one arithmetic line, then a final `ANSWER: <number>` line.
+                        A two-state judge (PASS/FIX) runs after it, but in the reported
+                        run it only retries answers whose ANSWER line is missing —
+                        that is `--judge-mode format`, the default. `--judge-mode a15`
+                        lets a FIX verdict re-solve a well-formed answer too; measured
+                        on 105 numeric questions it changes nothing (p=0.51)
       ─▶ ⑥ evaluation: RAGAS four metrics (all) + Tol/EM (numeric only)
 ```
 
@@ -121,6 +125,7 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
 | One unified contract with `ANSWER:` **first** | Tol collapsed to 4.8% — it forces a guess before the arithmetic |
 | One unified contract, `ANSWER:` last + ≤90 words | Tol 3.8% — still worse than the per-route contract |
 | Balanced class weights (dropping the 1.6× numeric bias) | at equal recall, narrative misroutes 55 vs 48 — the bias was not the cause |
+| FIX-driven re-solve, A15 semantics (`--judge-mode a15`) | fires 47/105 re-solves instead of 9, accuracy 26.7% → 23.8% Tol, paired 3 better vs 6 worse, McNemar p=0.51 — the judge rewrites the number without seeing the wrong row/year |
 
 ## 5. Reproducing
 
@@ -211,6 +216,7 @@ Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pa
 | `results/ragas_mix679.jsonl` | `ragas_batch.py` | per-question RAGAS scores |
 | `results/routing_mix679.jsonl` | `export_results.py` | route + pool + subset boolean per id |
 | `results/retrieval_numeric.json` | `eval_ret_105.py` | R@1/3/5 for both lanes on the 95 numeric questions with a gold page |
+| `results/judge_ablation.json` | `eval_judge_ablation.py` | format vs a15 judge mode on the 105 numeric questions |
 | `results/metrics.json` | `rescore.py` | every number quoted in this README |
 | `architecture.html` | hand-built SVG | the diagram described in §3 |
 
@@ -235,8 +241,10 @@ kept under [`docs/`](docs/) for provenance; the English README is the authoritat
   on answer length, and a version that actually enforces 90 words would score lower. The prompt
   is left as it was run; this is a documented property of the result, not a corrected one.
 - **Numeric accuracy is the weak point**: Tol 24.8%. Errors are wrong row / wrong fiscal year,
-  not wrong arithmetic; the two-state judge cannot see them (53 FIX verdicts, 16 re-solve
-  rounds, no measurable recovery).
+  not wrong arithmetic. The judge cannot see them: under A15 semantics it re-solved 47 of
+  105 questions and the accuracy difference was nil (3 better, 6 worse, p=0.51;
+  `results/judge_ablation.json`). In the reported run (`--judge-mode format`) it recovered
+  9 unparsable answers and nothing else.
 - **Gold page in top-5 only 46.3%** on the numeric subset (95 of the 105 questions have a
   uniquely locatable gold page; `results/retrieval_numeric.json`). Retrieval, not generation, is
   the binding constraint there — the narrative path over the same questions scores 47.4%.

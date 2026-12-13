@@ -80,11 +80,16 @@ def judge(q, ans):
                       {"role": "user", "content": p}], max_tokens=300)
     i, j = out.find("{"), out.rfind("}")
     if i < 0 or j <= i:
-        return {"verdict": "PASS", "problems": [], "note": "unparsed"}
+        # Fail closed, not open: an unparseable verdict must not be recorded as PASS.
+        return {"verdict": "FIX", "problems": ["judge_unparsed"], "note": "unparsed"}
     try:
-        return json.loads(out[i:j + 1])
+        d = json.loads(out[i:j + 1])
     except Exception:
-        return {"verdict": "PASS", "problems": [], "note": "unparsed"}
+        return {"verdict": "FIX", "problems": ["judge_unparsed"], "note": "unparsed"}
+    if str(d.get("verdict", "")).upper() not in ("PASS", "FIX"):
+        d["verdict"] = "FIX"
+        d.setdefault("problems", []).append("judge_unparsed")
+    return d
 
 
 def load_ce_local(path, base=None):
@@ -138,6 +143,12 @@ def main():
     ap.add_argument("--judge", dest="judge", action="store_true", default=True)
     ap.add_argument("--no-judge", dest="judge", action="store_false")
     ap.add_argument("--max-rounds", type=int, default=2)
+    ap.add_argument("--judge-mode", default="format", choices=["a15", "format"],
+                    help="format (default, and what the reported run used): stop at the first "
+                         "well-formed ANSWER line, so the judge only catches unparseable answers. "
+                         "a15: a FIX verdict re-solves even when an ANSWER line exists — measured "
+                         "on 105 numeric questions it fires 47 extra re-solves and changes accuracy "
+                         "by nothing (p=0.51), so it is off by default to save the calls.")
     ap.add_argument("--dual-ce", dest="dual_ce", action="store_true", default=True)
     ap.add_argument("--no-dual-ce", dest="dual_ce", action="store_false")
     a = ap.parse_args()
@@ -280,11 +291,18 @@ def main():
                         {"role": "user", "content": f"CONTEXT:\n{body}\n\nQUESTION: {it['text']}"}]
                 cap = 600
             ans, usage = q4.chat(msgs, max_tokens=cap)
-            jd, rounds = None, 0
+            jd, rounds, hist = None, 0, []
             if a.judge and r["rt"] == "numeric":          # A15 两态判官 + 重解
                 while True:
                     jd = judge(it["text"], ans)
-                    if jd.get("verdict", "PASS").upper() == "PASS" or ANS_ANY.search(ans or ""):
+                    verdict = str(jd.get("verdict", "")).upper()
+                    hist.append(verdict)
+                    # A15 semantics: only PASS ends the loop. A FIX with a well-formed
+                    # ANSWER line still means "arithmetic/unit/calculation problem".
+                    # --judge-mode format restores the older behaviour that stopped as soon
+                    # as an ANSWER line existed (a judge that can only catch unparseable
+                    # answers); kept so both settings are reproducible.
+                    if verdict == "PASS" or (a.judge_mode == "format" and ANS_ANY.search(ans or "")):
                         break
                     if rounds >= a.max_rounds:
                         break
@@ -299,7 +317,8 @@ def main():
                                                  {"role": "user", "content": fb}], max_tokens=cap)
             return {"qid": it["qid"], "category": it["category"], "question": it["text"],
                     "route": r["rt"], "conf": r.get("conf"), "pool": r.get("pool"),
-                    "how": "batch", "judge": jd, "rounds": rounds,
+                    "how": "batch", "judge": jd, "judge_verdicts": hist, "judge_mode": a.judge_mode,
+                    "rounds": rounds,
                     "doc_ids": [meta[p]["doc_id"] for p in r["top"]],
                     "contexts": ctxs, "answer": ans, "usage": usage}
 

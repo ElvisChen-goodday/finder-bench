@@ -80,7 +80,7 @@
   <text class="t2" x="40" y="470">pool: A15 dual path — table lane (dense + BM25 + row-label, RRF) and text lane (dense + BM25, RRF), ≈44 pages</text>
   <text class="t2" x="40" y="490">rerank: pure CE with reranker_number, top-5</text>
   <text class="t2" x="40" y="510">answer: one arithmetic line, then a final line <tspan class="mono k">ANSWER: &lt;number&gt;</tspan></text>
-  <text class="t2" x="40" y="530">judge: two-state PASS/FIX, up to 2 re-solve rounds (recovers ~0 in practice — see README §7)</text>
+  <text class="t2" x="40" y="530">judge: PASS/FIX; in the reported run (--judge-mode format) it only retries missing ANSWER lines</text>
   <text class="t2 k" x="40" y="548">Tol 24.8% / EM 22.9% — errors are wrong row or wrong fiscal year, not wrong arithmetic</text>
 
   <!-- shared output + evaluation -->

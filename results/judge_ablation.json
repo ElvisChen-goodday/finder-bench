@@ -1,0 +1,23 @@
+{
+  "n": 105,
+  "format_mode": {
+    "tol": 0.26666666666666666,
+    "questions_resolved": 9,
+    "resolve_rounds": 9,
+    "note": "re-solve fires only when the ANSWER line is missing/unparsable"
+  },
+  "a15_mode": {
+    "tol": 0.23809523809523808,
+    "questions_resolved": 47,
+    "resolve_rounds": 53,
+    "first_pass_fix_rate": 0.44761904761904764
+  },
+  "paired": {
+    "both_right": 22,
+    "only_format_right": 6,
+    "only_a15_right": 3,
+    "both_wrong": 74,
+    "mcnemar_exact_p": 0.5078125
+  },
+  "conclusion": "FIX-driven re-solving does not improve numeric accuracy: it rewrites the number without fixing the wrong-row / wrong-year error the judge cannot see. Accuracy difference is not significant, so the cheaper format mode is the default."
+}
