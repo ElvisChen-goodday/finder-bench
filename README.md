@@ -100,8 +100,9 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
              narrative → ce_narrative (Qwen3-Reranker-0.6B + LoRA r=16)
              numeric   → reranker_number
       ─▶ ⑤ answer
-             narrative: prose with a quote; the prompt asks for ≤90 words but that is
-                        not enforced — measured mean 159, median 141, 377/574 over 90
+             narrative: prose with a quote. The prompt asks for ≤90 words and the model
+                        did not comply — measured over the 550 questions routed to this
+                        lane: mean 163 words, median 148, 367/550 above 90 (max 452)
              numeric  : one arithmetic line, then a final `ANSWER: <number>` line,
                         two-state judge (PASS/FIX) with up to 2 re-solve rounds
       ─▶ ⑥ evaluation: RAGAS four metrics (all) + Tol/EM (numeric only)
@@ -214,11 +215,14 @@ kept under [`docs/`](docs/) for provenance; the English README is the authoritat
 
 ## 7. Limitations
 
-- **The narrative length cap is not enforced.** The prompt asks for ≤90 words; the shipped
-  answers average 159 words (median 141, and 377 of 574 exceed 90). Longer answers carry more
-  claims, which makes RAGAS `answer_correctness` and `faithfulness` somewhat more forgiving, so
-  the narrative comparison with the paper is **not** like-for-like on answer length. A hard
-  post-hoc cap or a stricter prompt is an open TODO, and fixing it would move the number down.
+- **Answers are much longer than the prompt asked for.** The narrative prompt requests ≤90
+  words; the model ignored it. Measured on the shipped answers: over the **550 questions routed
+  to the narrative lane**, mean **163 words**, median 148, **367 (67%) above 90**, max 452; over
+  the 574 gold-narrative questions, mean 159, median 141, 377 above 90 (whitespace tokenisation).
+  Longer answers carry more claims, which makes RAGAS `answer_correctness` and `faithfulness`
+  somewhat more forgiving — so the narrative comparison with the paper is **not** like-for-like
+  on answer length, and a version that actually enforces 90 words would score lower. The prompt
+  is left as it was run; this is a documented property of the result, not a corrected one.
 - **Numeric accuracy is the weak point**: Tol 24.8%. Errors are wrong row / wrong fiscal year,
   not wrong arithmetic; the two-state judge cannot see them (53 FIX verdicts, 16 re-solve
   rounds, no measurable recovery).

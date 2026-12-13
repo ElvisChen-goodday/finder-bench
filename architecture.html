@@ -71,7 +71,7 @@
   <text class="t" x="40" y="320">③a Narrative lane — 574 questions</text>
   <text class="t2" x="40" y="342">pool: dense top-60 ∪ entity-scoped BM25 top-60  (~87 pages, de-duplicated)</text>
   <text class="t2" x="40" y="362">rerank: pure CE with ce_narrative — Qwen3-Reranker-0.6B + LoRA r=16, top-5, no RRF fusion</text>
-  <text class="t2" x="40" y="382">answer: prose with a quote; the prompt asks ≤90 words but is not enforced (measured mean 159)</text>
+  <text class="t2" x="40" y="382">answer: prose + source quote; prompt asked ≤90 words, model ignored it — mean 163, 367/550 over 90</text>
   <text class="t2 k" x="40" y="398">retrieval R@5 63.8% on the 448 narrative questions with a locatable gold page</text>
 
   <!-- numeric lane -->
