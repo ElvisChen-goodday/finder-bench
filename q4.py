@@ -11,11 +11,16 @@ import urllib.error
 import urllib.request
 
 BASE = os.environ.get("Q4_BASE", "")
-if not BASE:
-    raise RuntimeError(
-        "Q4_BASE is not set. Point it at an OpenAI-compatible chat endpoint, e.g.\n"
-        "  export Q4_BASE=http://localhost:8001/v1   export Q4_MODEL=<served model name>\n"
-        "(generation and judging need it; retrieval/reranking scripts do not import this module)")
+
+
+def _require_base():
+    """Fail on first call, not on import: --help and GPU-only phases stay usable."""
+    if not BASE:
+        raise RuntimeError(
+            "Q4_BASE is not set. Point it at an OpenAI-compatible chat endpoint, e.g.\n"
+            "  export Q4_BASE=http://localhost:8001/v1   export Q4_MODEL=<served model name>\n"
+            "(only generation and judging need it; retrieval and reranking do not)")
+    return BASE
 MODEL = os.environ.get("Q4_MODEL", "Qwen4-35B-A3B-NVFP4")
 RPM = int(os.environ.get("Q4_RPM", "28"))       # 留 2 请求余量
 THINK = os.environ.get("Q4_THINK", "0") == "1"  # 默认关思考
@@ -64,7 +69,7 @@ def chat(messages, temperature=0.0, max_tokens=1400, retries=6, timeout=300, thi
     last = None
     for i in range(retries):
         _limit()
-        req = urllib.request.Request(BASE.rstrip("/") + "/chat/completions", data=body,
+        req = urllib.request.Request(_require_base().rstrip("/") + "/chat/completions", data=body,
                                      headers={"Content-Type": "application/json",
                                               "Authorization": "Bearer " + KEY})
         try:

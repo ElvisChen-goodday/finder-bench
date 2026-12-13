@@ -46,7 +46,9 @@ for q, it in items.items():
     rows.append((gold_did, ra, rb))
 
 print(f"有金标页的题：{len(rows)}")
-for name, idx in (("数值路（双路+number CE）", 1), ("论述路（稠密+narrative CE）", 2)):
+out = {"n_gold": len(rows), "recall": {}}
+for name, idx, key in (("数值路（双路+number CE）", 1, "numeric_dual"),
+                       ("论述路（稠密+narrative CE）", 2, "narrative_dense")):
     hits = {1: 0, 3: 0, 5: 0}
     for r in rows:
         top = r[idx]
@@ -55,6 +57,7 @@ for name, idx in (("数值路（双路+number CE）", 1), ("论述路（稠密+n
             for k in (1, 3, 5):
                 hits[k] += pos <= k
     n = len(rows)
+    out["recall"][key] = {str(k): hits[k] / n for k in (1, 3, 5)}
     print(f"{name:28s} R@1 {100*hits[1]/n:5.1f}%  R@3 {100*hits[3]/n:5.1f}%  R@5 {100*hits[5]/n:5.1f}%")
 
 both = sum(1 for r in rows
@@ -67,3 +70,10 @@ onlyb = sum(1 for r in rows
             if r[0] in [meta[i]["doc_id"] for i in r[2] if i >= 0]
             and r[0] not in [meta[i]["doc_id"] for i in r[1] if i >= 0])
 print(f"\ntop-5 都命中 {both}｜只数值路 {onlya}｜只论述路 {onlyb}")
+out["hit5_both"] = both
+out["hit5_numeric_only"] = onlya
+out["hit5_narrative_only"] = onlyb
+import os
+os.makedirs("results", exist_ok=True)
+json.dump(out, open("results/retrieval_numeric.json", "w"), indent=2)
+print("-> results/retrieval_numeric.json")

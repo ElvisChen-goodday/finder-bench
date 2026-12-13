@@ -146,7 +146,17 @@ def route(qid, question, use_llm=True, conf_thr=0.7):
 
 
 if __name__ == "__main__":
-    for q in ["Delta in CBOE Data & Access Solutions rev from 2021-23.",
-              "What are the main risk factors related to cybersecurity?",
-              "Cboe's earnings impact from market data vs reg fees analysis for ticker."]:
+    import argparse
+
+    ap = argparse.ArgumentParser(
+        description="Question router: numeric or narrative. Mode comes from ROUTE_MODE "
+                    "(llm | clf | deberta); `deberta` is the one used in the reported run.")
+    ap.add_argument("--demo", action="store_true",
+                    help="route three sample questions and print the decisions")
+    ap.add_argument("question", nargs="*", help="optionally, questions to route")
+    a = ap.parse_args()
+    demo = ["Delta in CBOE Data & Access Solutions rev from 2021-23.",
+            "What are the main risk factors related to cybersecurity?",
+            "Cboe's earnings impact from market data vs reg fees analysis for ticker."]
+    for q in (a.question or (demo if a.demo or not a.question else [])):
         print(route(hash(q), q))

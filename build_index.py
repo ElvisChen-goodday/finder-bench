@@ -12,8 +12,13 @@ from pathlib import Path
 
 import numpy as np
 
-MAXLEN = int(sys.argv[1]) if len(sys.argv) > 1 else 1024
-BATCH = int(sys.argv[2]) if len(sys.argv) > 2 else 32
+import argparse
+
+_ap = argparse.ArgumentParser(description="Encode every page with BGE-M3 into vectors.npy.")
+_ap.add_argument("maxlen", nargs="?", type=int, default=1024, help="token budget per page (default 1024)")
+_ap.add_argument("batch", nargs="?", type=int, default=32, help="encode batch size (default 32)")
+_a = _ap.parse_args()
+MAXLEN, BATCH = _a.maxlen, _a.batch
 BGE = "BAAI/bge-m3"
 
 

@@ -151,4 +151,10 @@ def main():
 
 
 if __name__ == "__main__":
+    import argparse
+
+    argparse.ArgumentParser(
+        description="Build narrative reranker pairs + the locked test split "
+                    "(writes test_locked.jsonl, train_pairs.jsonl, label_report.json). "
+                    "No arguments: it just runs.").parse_args()
     main()

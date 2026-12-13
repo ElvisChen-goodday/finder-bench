@@ -8,6 +8,10 @@ import os
 
 from metrics import em_hit, parse_answer, tol_hit
 
+if __name__ == "__main__":
+    import argparse as _ap
+    _ap.ArgumentParser(description="Strip benchmark text from the run files and write results/*.jsonl + metrics.json.").parse_args()
+
 OUT = "results"
 os.makedirs(OUT, exist_ok=True)
 

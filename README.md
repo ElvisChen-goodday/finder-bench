@@ -126,7 +126,8 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
 
 Every script is single-file Python; paths come from `config.py` (`FINDER_HTML_DIR`,
 `FINDER_MODELS`) and are relative to the repo root, so no script carries an absolute path.
-`q4.py` raises if `Q4_BASE` is unset rather than guessing an endpoint. Import graph:
+`q4.py` has no default endpoint: it raises on the first call if `Q4_BASE` is unset, while
+`--help` and the GPU-only phases still run. Import graph:
 
 ```
 html2pages.py ──────▶ pages.jsonl            (needs the 10-K HTML tree)
@@ -209,8 +210,15 @@ Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pa
 | `results/answers_mix679.jsonl` | `run_batch.py` → `export_results.py` | our answers, routing decision, retrieved doc ids (no page text) |
 | `results/ragas_mix679.jsonl` | `ragas_batch.py` | per-question RAGAS scores |
 | `results/routing_mix679.jsonl` | `export_results.py` | route + pool + subset boolean per id |
+| `results/retrieval_numeric.json` | `eval_ret_105.py` | R@1/3/5 for both lanes on the 95 numeric questions with a gold page |
 | `results/metrics.json` | `rescore.py` | every number quoted in this README |
 | `architecture.html` | hand-built SVG | the diagram described in §3 |
+
+Scripts here are meant to be **run, not imported**: most execute their work at import time by
+design, so `import run_batch` would start a run. `config.py` and `metrics.py` are the only
+importable libraries. Scripts named `diag_*`, `cmp_*`, `bench_*` and `check_*` are the one-off
+analyses behind the negative-results table — they need the local run files and are not part of
+the reproduction path.
 
 Question text, gold answers, page text and model weights are deliberately excluded — see
 [LICENSE](LICENSE). Chinese working logs (early retrieval notes, full per-section results) are
@@ -229,8 +237,9 @@ kept under [`docs/`](docs/) for provenance; the English README is the authoritat
 - **Numeric accuracy is the weak point**: Tol 24.8%. Errors are wrong row / wrong fiscal year,
   not wrong arithmetic; the two-state judge cannot see them (53 FIX verdicts, 16 re-solve
   rounds, no measurable recovery).
-- **Gold page in top-5 only 46%** of the time on the numeric subset — retrieval, not generation,
-  is the binding constraint there.
+- **Gold page in top-5 only 46.3%** on the numeric subset (95 of the 105 questions have a
+  uniquely locatable gold page; `results/retrieval_numeric.json`). Retrieval, not generation, is
+  the binding constraint there — the narrative path over the same questions scores 47.4%.
 - **`context_precision` 0.404 on numeric questions** reflects a construct mismatch (table pages
   judged against prose answers), not a retrieval failure.
 - **Same-model judging**: generation and RAGAS judging both use Qwen4; no third-party judge

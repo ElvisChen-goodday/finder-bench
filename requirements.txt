@@ -14,3 +14,4 @@ openai>=1.30               # generation + judging endpoint (OpenAI-compatible)
 httpx>=0.27                # must be built with trust_env=False for LAN endpoints
 lxml>=5.2                  # html2pages.py
 tqdm>=4.66
+tiktoken>=0.7              # cost_ds*.py token accounting

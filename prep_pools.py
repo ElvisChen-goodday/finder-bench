@@ -15,6 +15,10 @@ import search as S
 from eval_rerank import NEG, probes
 from pilot_a15 import bm25, norm_query
 
+if __name__ == "__main__":
+    import argparse as _ap
+    _ap.ArgumentParser(description="Build candidate pools (dense60 / dense100 / union) for the narrative questions.").parse_args()
+
 items = [json.loads(l) for l in open("test_locked.jsonl", encoding="utf-8")]
 S.encoder()
 d = S.load()
