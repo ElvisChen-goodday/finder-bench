@@ -20,6 +20,19 @@ def load(p):
     return {json.loads(l)["qid"]: json.loads(l) for l in open(p, encoding="utf-8") if l.strip()}
 
 
+REQUIRED = {
+    "arm_mix679.jsonl": "python run_batch.py ... --tag mix679            (step 5)",
+    "batch_mix679.jsonl": "python ragas_batch.py --arm mix679 ...        (step 5)",
+    "cand_mix679.jsonl": "written by run_batch.py phase A               (step 5)",
+    "gold_numbers.jsonl": "python gold_numbers.py                       (step 2)",
+}
+missing = [f for f in REQUIRED if not os.path.exists(f)]
+if missing:
+    raise SystemExit(
+        "export_results.py needs the run files, which are not shipped:\n"
+        + "\n".join(f"  {f:20s} <- {REQUIRED[f]}" for f in missing)
+        + "\nIf you only want the published RAGAS aggregates, run: python rescore.py")
+
 arm = load("arm_mix679.jsonl")
 ragas = load("batch_mix679.jsonl")
 cand = load("cand_mix679.jsonl")
