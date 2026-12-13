@@ -171,6 +171,9 @@ python build_train.py            # -> test_locked.jsonl (574 narrative) + train_
                                  #    + label_report.json, whose holdout_tickers every later
                                  #      step reuses, so no company leaks across a boundary
 python make_ragnum.py            # -> test_num.jsonl (105 numeric, same held-out companies)
+python gold_numbers.py           # -> gold_numbers.jsonl: the numeric gold value per question,
+                                 #    extracted once by the LLM and cached (needs Q4_BASE).
+                                 #    export_results.py / score_*.py refuse to run without it.
 
 # 3. rerankers: put Qwen3-Reranker-0.6B in ./models, then train the narrative adapter
 python train_ce.py               # -> ce_narrative/ (LoRA r=16, 14,890 pairs, ~33 min on 16 GB)
@@ -187,7 +190,7 @@ python run_batch.py --items items_mixed.jsonl --n 679 --tag mix679 \
 python ragas_batch.py --arm mix679 --n 679 --gold gold_mixed.jsonl --chunk 15
 
 # 6. results and checks
-python export_results.py         # -> results/*.jsonl
+python export_results.py         # -> results/*.jsonl  (needs gold_numbers.jsonl from step 2)
 python rescore.py                # -> results/metrics.json
 python selftest.py               # 22/22 passed, no data or GPU needed
 ```

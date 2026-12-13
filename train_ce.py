@@ -1,9 +1,12 @@
 """在远端微调 Qwen3-Reranker-0.6B（LoRA），训练目标 = yes/no 单 token 交叉熵。
 
 与推理完全同口径：同一模板、同一 YES/NO token、同一 max_len。
-用法：python train_ce.py --pairs /workspace/finder/train_pairs.jsonl --out /workspace/finder/ce_narrative
+用法：python train_ce.py            # 默认读 ./train_pairs.jsonl，写 ./ce_narrative
+      python train_ce.py --pairs p.jsonl --out ce_x --epochs 2
 """
 import argparse
+
+import config
 import json
 import math
 import os
@@ -49,9 +52,11 @@ def collate(batch, pad_id):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="/workspace/models/qwen3-reranker-0.6b")
-    ap.add_argument("--pairs", default="/workspace/finder/train_pairs.jsonl")
-    ap.add_argument("--out", default="/workspace/finder/ce_narrative")
+    ap.add_argument("--model", default=config.CE_BASE,
+                    help="Qwen3-Reranker-0.6B; default comes from config.CE_BASE "
+                         "(FINDER_MODELS/qwen3_reranker_base)")
+    ap.add_argument("--pairs", default="train_pairs.jsonl")
+    ap.add_argument("--out", default=config.CE_NARRATIVE)
     ap.add_argument("--epochs", type=float, default=1.0)
     ap.add_argument("--bs", type=int, default=4)
     ap.add_argument("--accum", type=int, default=4)

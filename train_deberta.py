@@ -1,8 +1,12 @@
 """deberta-v3-small 二分类：题型路由。远端 40G 卡训练，按公司切分。
 
-用法: python train_deberta.py --data route_ds.jsonl --base /workspace/models/deberta-v3-small
+用法: python train_deberta.py            # 默认 --base 从 FINDER_MODELS 取
+      python train_deberta.py --base models/deberta-v3-small --out deberta_route
 """
 import argparse
+
+import config
+from pathlib import Path
 import json
 import time
 
@@ -30,7 +34,8 @@ class DS(Dataset):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="route_ds.jsonl")
-    ap.add_argument("--base", default="/workspace/models/deberta-v3-small")
+    ap.add_argument("--base", default=str(Path(config.MODELS) / "deberta-v3-small"),
+                    help="DeBERTa-v3-small; default comes from FINDER_MODELS")
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--bs", type=int, default=32)
     ap.add_argument("--lr", type=float, default=2e-5)

@@ -4,9 +4,11 @@
 每个问题只对三种池的并集算一次 CE，再在各池内部排序，省算力。
 
 用法：
-  python eval_pool_remote.py --model /workspace/finder/ce_narrative --base /workspace/models/Qwen3-Reranker-0.6B
+  python eval_pool_remote.py --model ./ce_narrative --base models/qwen3_reranker_base
 """
 import argparse
+
+import config
 import json
 import os
 import statistics
@@ -53,8 +55,8 @@ def ce_scores(tok, mdl, q, texts, max_len=1024, batch=48):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", default="/workspace/finder/ce_narrative")
-    ap.add_argument("--base", default="/workspace/models/Qwen3-Reranker-0.6B")
+    ap.add_argument("--model", default=config.CE_NARRATIVE)
+    ap.add_argument("--base", default=config.CE_BASE)
     ap.add_argument("--pages", default="pages.jsonl")
     ap.add_argument("--prep", default="prep_pools.jsonl")
     ap.add_argument("--batch", type=int, default=48)

@@ -23,6 +23,12 @@ def load(p):
 arm = load("arm_mix679.jsonl")
 ragas = load("batch_mix679.jsonl")
 cand = load("cand_mix679.jsonl")
+if not os.path.exists("gold_numbers.jsonl"):
+    raise SystemExit(
+        "gold_numbers.jsonl is missing: the numeric gold values come from the dataset, "
+        "not from this repo.\n"
+        "  build it first:  python gold_numbers.py   (needs finder.parquet + Q4_BASE, cached)\n"
+        "  or run rescore.py instead, which recomputes the RAGAS aggregates without the labels.")
 gold = {q: v["number"] for q, v in load("gold_numbers.jsonl").items()
         if isinstance(v.get("number"), (int, float))}
 

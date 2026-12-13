@@ -41,4 +41,10 @@ def main():
 
 
 if __name__ == "__main__":
+    import argparse
+
+    argparse.ArgumentParser(
+        description="Extract the final numeric gold answer per question from finder.parquet "
+                    "using the LLM (cached in gold_numbers.jsonl). Needed by export_results.py "
+                    "and the score_*.py scripts.").parse_args()
     main()
