@@ -175,8 +175,10 @@ python gold_numbers.py           # -> gold_numbers.jsonl: the numeric gold value
                                  #    extracted once by the LLM and cached (needs Q4_BASE).
                                  #    export_results.py / score_*.py refuse to run without it.
 
-# 3. rerankers: put Qwen3-Reranker-0.6B in ./models, then train the narrative adapter
-python train_ce.py               # -> ce_narrative/ (LoRA r=16, 14,890 pairs, ~33 min on 16 GB)
+# 3) rerankers: put Qwen3-Reranker-0.6B in ./models, then train the narrative adapter
+#    needs a 40 GB GPU (measured peak ~34 GB; max_len=2048, bs=4 x accum=4, ~33 min);
+#    a 16 GB card is enough for inference/retrieval, not for this training step
+python train_ce.py               # -> ce_narrative/ (LoRA r=16, 14,890 pairs)
 
 # 4. router
 python build_route_ds.py         # -> route_ds.jsonl (5,703 rows: 5,024 train / 679 test)
@@ -193,7 +195,12 @@ python ragas_batch.py --arm mix679 --n 679 --gold gold_mixed.jsonl --chunk 15
 python export_results.py         # -> results/*.jsonl  (needs gold_numbers.jsonl from step 2)
 python rescore.py                # -> results/metrics.json
 python selftest.py               # 22/22 passed, no data or GPU needed
+python verify_results.py         # offline checks: README vs shipped results/*.json + Python syntax
 ```
+
+The reranker LoRA training step (`train_ce.py`) needs a **40 GB GPU** (measured peak ~34 GB).
+Inference/retrieval/CE reranking (and DeBERTa routing training) fit on a **16 GB GPU**; the
+"one 16 GB consumer GPU" hardware note refers to the end-to-end inference run, not to training.
 
 Three things that are easy to get wrong:
 
@@ -208,7 +215,8 @@ If the FinDER labels are missing, `rescore.py` still recomputes the RAGAS aggreg
 routing statistics, but it does **not** blank the Tol/EM block: it carries the shipped values
 through, writes `results/metrics_nolabel.json`, and leaves `results/metrics.json` alone.
 
-Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pairs/s) and a
+Hardware used: one **16 GB** consumer GPU for inference (retrieval + reranking, batch 48 ≈ 22
+pairs/s), one **40 GB** GPU for reranker LoRA training (`train_ce.py`, peak ~34 GB), and a
 26 requests/minute LLM endpoint for generation and judging.
 
 ## 6. Shipped artifacts
@@ -221,7 +229,11 @@ Hardware used: one 16 GB consumer GPU (retrieval + reranking, batch 48 ≈ 22 pa
 | `results/retrieval_numeric.json` | `eval_ret_105.py` | R@1/3/5 for both lanes on the 95 numeric questions with a gold page |
 | `results/judge_ablation.json` | `eval_judge_ablation.py` | format vs a15 judge mode on the 105 numeric questions (needs the two local run files, which are not shipped) |
 | — | `bench_route.py` | router latency (38 ms median, 210 calls) |
-| `results/metrics.json` | `rescore.py` | every number quoted in this README |
+| `results/metrics.json` | `rescore.py` | RAGAS / routing / numeric Tol-EM aggregates; retrieval and judge ablations live in the JSONs below |
+| `mcnemar.json` | `eval_mcnemar.py` | 448-question paired base-vs-narrative significance (R@1/3/5) |
+| `pool_result_local.json` | `eval_pool_local.py` | 448-question dense60 / dense100 / union R@k (narrative CE) |
+| `pure_ce_448.json` | `eval_pure_ce.py` | 448-question RRF vs pure CE R@k (base / narrative) |
+| `rerank_eval.json` | one-off 150-question eval | base / unified / narrative R@k on the **150-question subset** (not the 448-question table) |
 | `architecture.html` | hand-built SVG | the diagram described in §3 |
 
 Scripts here are meant to be **run, not imported**: most execute their work at import time by

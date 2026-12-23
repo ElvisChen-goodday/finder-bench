@@ -1,0 +1,18 @@
+name: verify-results
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: metric self-test (stdlib only)
+        run: python selftest.py
+      - name: offline evidence verification (stdlib only)
+        run: python verify_results.py
