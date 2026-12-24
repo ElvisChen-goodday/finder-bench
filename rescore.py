@@ -42,6 +42,11 @@ def main():
     num_ids = set(routed) and {q for q, r in routed.items() if r.get("gold_numeric")}
 
     all_q = list(rg)
+    subsets = {
+        "all": all_q,
+        "narrative_subset": [q for q in all_q if q not in num_ids],
+        "numeric_subset": [q for q in all_q if q in num_ids],
+    }
     metrics = {
         "n_questions": len(all_q),
         "n_numeric_subset": len(num_ids) if num_ids else None,
@@ -50,6 +55,11 @@ def main():
             "all": {k: mean([rg[q] for q in all_q], k) for k in K},
             "narrative_subset": {k: mean([rg[q] for q in all_q if q not in num_ids], k) for k in K},
             "numeric_subset": {k: mean([rg[q] for q in all_q if q in num_ids], k) for k in K},
+        },
+        "ragas_n_valid": {
+            name: {k: sum(1 for q in qs if isinstance(rg[q].get(k), (int, float)))
+                   for k in K}
+            for name, qs in subsets.items()
         },
     }
 
@@ -83,12 +93,14 @@ def main():
         }
     else:
         # Never null out the paper-facing numbers: carry the shipped values through and say so.
+        # With a custom --out, fall back to the canonical shipped metrics.json for the carry-over.
+        prev_src = a.out if os.path.exists(a.out) else "results/metrics.json"
         prev = None
-        if os.path.exists(a.out):
-            prev = json.load(open(a.out, encoding="utf-8")).get("numeric_hard_metrics")
+        if os.path.exists(prev_src):
+            prev = json.load(open(prev_src, encoding="utf-8")).get("numeric_hard_metrics")
         metrics["numeric_hard_metrics"] = prev
         metrics["note"] = (f"labels not found at {a.labels}: Tol/EM were NOT recomputed. "
-                           f"The block above is carried over from {a.out}.")
+                           f"The block above is carried over from {prev_src}.")
         print(f"[skip] Tol/EM: labels not found at {a.labels}\n"
               f"       carrying over the shipped values; writing {a.out} unchanged in that block.\n"
               f"       To recompute: fetch the FinDER labels (README §5).")

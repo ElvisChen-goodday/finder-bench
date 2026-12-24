@@ -35,5 +35,25 @@
     "recall_on_numeric_subset": 0.8857142857142857,
     "narrative_misrouted": 36,
     "narrative_misroute_rate": 0.0627177700348432
+  },
+  "ragas_n_valid": {
+    "all": {
+      "faithfulness": 679,
+      "context_recall": 679,
+      "context_precision": 604,
+      "answer_correctness": 679
+    },
+    "narrative_subset": {
+      "faithfulness": 574,
+      "context_recall": 574,
+      "context_precision": 510,
+      "answer_correctness": 574
+    },
+    "numeric_subset": {
+      "faithfulness": 105,
+      "context_recall": 105,
+      "context_precision": 94,
+      "answer_correctness": 105
+    }
   }
 }

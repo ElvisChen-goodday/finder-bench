@@ -1,135 +1,78 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>FinDER page-level RAG — architecture</title>
+<title>finder-bench — architecture</title>
 <style>
-  body { margin: 0; padding: 24px; background: #0d1117; color: #e6edf3;
-         font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  svg { max-width: 1180px; width: 100%; height: auto; display: block; }
-  .t { font-size: 13.5px; fill: #e6edf3; }
-  .t2 { font-size: 12px; fill: #9aa4ae; }
-  .h { font-size: 11px; fill: #58a6ff; letter-spacing: .09em; font-weight: 600; }
-  .mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
-  .k { fill: #e6edf3; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #020617; color: #e2e8f0;
+    font-family: "JetBrains Mono", Consolas, "Cascadia Mono", "Microsoft YaHei", monospace; }
+  .wrap { width: 1760px; margin: 0 auto; padding: 26px 0 30px 0; }
+  .hd { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #34d399;
+    box-shadow: 0 0 12px #34d399; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  h1 { margin: 0; font-size: 26px; letter-spacing: .3px; color: #f1f5f9; }
+  .sub { color: #94a3b8; font-size: 13px; margin: 2px 0 18px 24px; }
+  .card { background: rgba(15,23,42,0.55); border: 1px solid #1e293b;
+    border-radius: 14px; padding: 10px; }
+  svg { display: block; width: 100%; height: auto; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 20px; }
+  .info { background: rgba(15,23,42,0.55); border: 1px solid #1e293b;
+    border-radius: 12px; padding: 16px 18px; }
+  .info h3 { margin: 0 0 10px 0; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .info ul { margin: 0; padding-left: 16px; }
+  .info li { color: #94a3b8; font-size: 11.5px; line-height: 1.75; }
+  .cd { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .footer { color: #475569; font-size: 11px; margin-top: 18px; }
 </style>
 </head>
 <body>
-<svg viewBox="0 0 1180 900" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
-      <path d="M0,0 L7,3.2 L0,6.4 z" fill="#58a6ff"/>
-    </marker>
-  </defs>
-
-  <!-- ===== offline build ===== -->
-  <text class="h" x="24" y="24">OFFLINE BUILD (once)</text>
-
-  <rect x="24" y="36" width="330" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="40" y="60">497 10-K filings → 77,082 pages</text>
-  <text class="t2" x="40" y="80">html2pages.py · block split, tables kept as GFM</text>
-  <text class="t2" x="40" y="98">251 MB text · 54,413 tables · median 3,318 chars</text>
-  <text class="t2 mono" x="40" y="118">pages.jsonl</text>
-
-  <rect x="376" y="36" width="252" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="392" y="60">Dense index</text>
-  <text class="t2" x="392" y="80">BGE-M3 CLS → 1024-d → fp16</text>
-  <text class="t2 mono" x="392" y="100">vectors.npy 77,082×1024</text>
-  <text class="t2" x="392" y="118">61 pages/s on one 16 GB GPU</text>
-
-  <rect x="650" y="36" width="252" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="666" y="60">Tables + row labels</text>
-  <text class="t2" x="666" y="80">46,118 tables / 424,375 rows</text>
-  <text class="t2 mono" x="666" y="100">tables_structured.jsonl</text>
-  <text class="t2 mono" x="666" y="118">rowlabels.jsonl · page_nums.pkl</text>
-
-  <rect x="924" y="36" width="232" height="96" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="940" y="60">Entity recognition</text>
-  <text class="t2" x="940" y="80">XBRL registrant name + ticker table</text>
-  <text class="t2" x="940" y="100">200-question probe: 80% hit</text>
-  <text class="t2 mono" x="940" y="118">entity.py</text>
-
-  <!-- ===== query path ===== -->
-  <text class="h" x="24" y="176">QUERY PATH (per question, 679 held out)</text>
-
-  <rect x="24" y="190" width="150" height="62" rx="8" fill="#1f2937" stroke="#58a6ff"/>
-  <text class="t" x="40" y="212">Question</text>
-  <text class="t2" x="40" y="230">574 narrative</text>
-  <text class="t2" x="40" y="246">105 numeric</text>
-
-  <rect x="200" y="190" width="196" height="56" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="216" y="212">① Entity + page filters</text>
-  <text class="t2" x="216" y="230">+0.15 in-company, −0.10 negative</text>
-
-  <rect x="422" y="186" width="210" height="64" rx="8" fill="#1c2333" stroke="#58a6ff"/>
-  <text class="t" x="438" y="208">② Route (the only fork)</text>
-  <text class="t2" x="438" y="226">DeBERTa-v3-small ×2, thr 0.5</text>
-  <text class="t2 mono" x="438" y="243">38 ms median · no LLM call</text>
-
-  <!-- narrative lane -->
-  <rect x="24" y="296" width="1132" height="110" rx="8" fill="#0f2417" stroke="#3fb950"/>
-  <text class="t" x="40" y="320">③a Narrative lane — 574 questions</text>
-  <text class="t2" x="40" y="342">pool: dense top-60 ∪ entity-scoped BM25 top-60  (~87 pages, de-duplicated)</text>
-  <text class="t2" x="40" y="362">rerank: pure CE with ce_narrative — Qwen3-Reranker-0.6B + LoRA r=16, top-5, no RRF fusion</text>
-  <text class="t2" x="40" y="382">answer: prose + source quote; prompt asked ≤90 words, model ignored it — mean 163, 367/550 over 90</text>
-  <text class="t2 k" x="40" y="398">retrieval R@5 63.8% on the 448 narrative questions with a locatable gold page</text>
-
-  <!-- numeric lane -->
-  <rect x="24" y="424" width="1132" height="132" rx="8" fill="#241c0f" stroke="#d29922"/>
-  <text class="t" x="40" y="448">③b Numeric lane — 105 questions</text>
-  <text class="t2" x="40" y="470">pool: A15 dual path — table lane (dense + BM25 + row-label, RRF) and text lane (dense + BM25, RRF), ≈44 pages</text>
-  <text class="t2" x="40" y="490">rerank: pure CE with reranker_number, top-5</text>
-  <text class="t2" x="40" y="510">answer: one arithmetic line, then a final line <tspan class="mono k">ANSWER: &lt;number&gt;</tspan></text>
-  <text class="t2" x="40" y="530">judge: PASS/FIX; in the reported run (--judge-mode format) it only retries missing ANSWER lines</text>
-  <text class="t2 k" x="40" y="548">Tol 24.8% / EM 22.9% — errors are wrong row or wrong fiscal year, not wrong arithmetic</text>
-
-  <!-- shared output + evaluation -->
-  <rect x="24" y="574" width="1132" height="112" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="40" y="598">④ Shared output and evaluation</text>
-  <text class="t2 mono" x="40" y="620">{answer, route, confidence, retrieved_doc_ids}  ·  5 pages ≈ 4.1k tokens of context</text>
-  <text class="t2" x="40" y="640">RAGAS ×4 on all 679 questions (batched, 4 calls per question) — the axis the paper also uses</text>
-  <text class="t2" x="40" y="660">Tol/EM only on the 105 numeric questions (internal vertical axis, never compared against the paper)</text>
-  <text class="t2 mono" x="40" y="678">results/metrics.json ← rescore.py</text>
-
-  <!-- arrows -->
-  <g stroke="#58a6ff" stroke-width="1.6" fill="none">
-    <path d="M174,218 L196,218" marker-end="url(#a)"/>
-    <path d="M396,218 L418,218" marker-end="url(#a)"/>
-    <path d="M527,250 L527,292" marker-end="url(#a)"/>
-    <path d="M527,406 L527,420" marker-end="url(#a)"/>
-    <path d="M527,556 L527,570" marker-end="url(#a)"/>
-  </g>
-
-  <!-- ===== results ===== -->
-  <text class="h" x="24" y="726">RESULT — 679 held-out questions, 30 companies never seen in training</text>
-
-  <rect x="24" y="740" width="274" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="40" y="764">RAGAS, all 679</text>
-  <text class="t2 mono k" x="40" y="790">faithfulness       0.901</text>
-  <text class="t2 mono k" x="40" y="810">context_recall     0.569</text>
-  <text class="t2 mono k" x="40" y="830">context_precision  0.651</text>
-  <text class="t2 mono k" x="40" y="850">answer_correctness 0.464</text>
-
-  <rect x="318" y="740" width="274" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="334" y="764">answer_correctness vs paper</text>
-  <text class="t2" x="334" y="790">narrative  0.461  vs 0.3006</text>
-  <text class="t2" x="334" y="810">numeric    0.481  vs 0.2282</text>
-  <text class="t2" x="334" y="834">same metric on both sides; the</text>
-  <text class="t2" x="334" y="850">paper's judge model is undisclosed</text>
-
-  <rect x="612" y="740" width="274" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="628" y="764">Router, per question</text>
-  <text class="t2" x="628" y="790">numeric recall     88.6%</text>
-  <text class="t2" x="628" y="810">narrative misroute  6.3%</text>
-  <text class="t2" x="628" y="830">LLM router: 74.0% / 15.7%</text>
-  <text class="t2" x="628" y="850">cost: 38 ms vs one LLM call</text>
-
-  <rect x="906" y="740" width="250" height="128" rx="8" fill="#161b22" stroke="#30363d"/>
-  <text class="t" x="922" y="764">Binding constraint</text>
-  <text class="t2" x="922" y="790">numeric accuracy 24.8%</text>
-  <text class="t2" x="922" y="810">wrong row / wrong fiscal year</text>
-  <text class="t2" x="922" y="830">gold page in top-5 only 46%</text>
-  <text class="t2" x="922" y="850">retrieval binds before generation</text>
-</svg>
+<div class="wrap">
+  <div class="hd"><div class="dot"></div><h1>finder-bench — page-level RAG architecture</h1></div>
+  <div class="sub">FinDER · 497 10-K filings → 77,082 pages · 679 held-out questions (574 narrative + 105 numeric, 30 companies) · router auto · same-model Qwen4-35B-A3B generation + RAGAS judging</div>
+  <div class="card">
+    <svg viewBox="0 0 1760 1288" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1e293b" stroke-width="0.5" opacity="0.55"/>
+        </pattern>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+        </marker>
+      </defs>
+      <rect x="0" y="0" width="1760" height="1288" fill="url(#grid)"/>
+      <line x1="689" y1="286" x2="715" y2="286" stroke="#34d399" stroke-width="1.7" marker-end="url(#arr)"/><line x1="1188" y1="286" x2="1214" y2="286" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr)"/><line x1="1452" y1="418" x2="1452" y2="432" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr)"/><line x1="570" y1="418" x2="570" y2="432" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr)"/><line x1="570" y1="558" x2="570" y2="565" stroke="#34d399" stroke-width="1.7" marker-end="url(#arr)"/><line x1="570" y1="660" x2="570" y2="667" stroke="#34d399" stroke-width="1.7" marker-end="url(#arr)"/><line x1="1318" y1="558" x2="1318" y2="565" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr)"/><line x1="1318" y1="660" x2="1318" y2="667" stroke="#a78bfa" stroke-width="1.7" marker-end="url(#arr)"/><line x1="954" y1="184" x2="954" y2="204" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/><line x1="954" y1="792" x2="954" y2="812" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/><line x1="954" y1="996" x2="954" y2="1016" stroke="#475569" stroke-width="1.7" marker-end="url(#arr)"/>
+      <rect x="16" y="16" width="1728" height="166" rx="12" fill="rgba(2,6,23,0.55)" stroke="#1e293b" stroke-width="1.2"/><rect x="32" y="32" width="176" height="134" rx="8" fill="rgba(8,51,68,0.45)" stroke="#22d3ee" stroke-width="1.4"/><text x="120.0" y="93.0" text-anchor="middle" font-size="13" font-weight="700" fill="#22d3ee">L0</text><text x="120.0" y="113.0" text-anchor="middle" font-size="13" font-weight="700" fill="#22d3ee">数据·离线构建</text><rect x="220" y="32" width="469" height="134" rx="8" fill="#0b1220" data-box="1"/><rect x="220" y="32" width="469" height="134" rx="8" fill="rgba(8,51,68,0.45)" stroke="#22d3ee" stroke-opacity="0.65" stroke-width="1.4"/><text x="234" y="56" font-size="13.0" font-weight="700" fill="#e2e8f0">10-K → 页级 GFM 语料（离线）</text><text x="234" y="78" font-size="10.4" fill="#94a3b8">497 份 10-K HTML（约 2GB）→ html2pages.py</text><text x="234" y="97" font-size="10.4" fill="#94a3b8">77,082 页 / 251MB 文本 / 54,413 张 GFM 表</text><text x="234" y="116" font-size="10.4" fill="#94a3b8">剔除 XBRL 隐藏块、单元格直连、空列、拆超大表</text><text x="234" y="135" font-size="10.4" fill="#94a3b8">median 3,318 chars · 45.8% 页含表</text><rect x="719" y="32" width="469" height="134" rx="8" fill="#0b1220" data-box="1"/><rect x="719" y="32" width="469" height="134" rx="8" fill="rgba(8,51,68,0.45)" stroke="#22d3ee" stroke-opacity="0.65" stroke-width="1.4"/><text x="733" y="56" font-size="13.0" font-weight="700" fill="#e2e8f0">索引 / 表结构 / 实体字典（离线）</text><text x="733" y="78" font-size="10.4" fill="#94a3b8">BGE-M3 页向量：77,082 × 1024 fp16</text><text x="733" y="97" font-size="10.4" fill="#94a3b8">build_tables.py：数值 + 行标签（54,413 表）</text><text x="733" y="116" font-size="10.4" fill="#94a3b8">entity.py：XBRL 注册名 + ticker（496/497）</text><text x="733" y="135" font-size="10.4" fill="#94a3b8">排除歧义 ticker；词边界/别名；仅公司实体</text><rect x="1218" y="32" width="469" height="134" rx="8" fill="#0b1220" data-box="1"/><rect x="1218" y="32" width="469" height="134" rx="8" fill="rgba(8,51,68,0.45)" stroke="#22d3ee" stroke-opacity="0.65" stroke-width="1.4"/><text x="1232" y="56" font-size="13.0" font-weight="700" fill="#e2e8f0">按公司隔离的切分与训练数据</text><text x="1232" y="78" font-size="10.4" fill="#94a3b8">5,703 题；留出 30 家公司 → 679 题（574+105）</text><text x="1232" y="97" font-size="10.4" fill="#94a3b8">4,246 题与测试同公司：不报告（防泄漏）</text><text x="1232" y="116" font-size="10.4" fill="#94a3b8">narrative CE 训练：14,890 对（探针标注）</text><text x="1232" y="135" font-size="10.4" fill="#94a3b8">DeBERTa 路由：5,024 训练 / 679 测试</text><rect x="16" y="206" width="1728" height="160" rx="12" fill="rgba(2,6,23,0.55)" stroke="#1e293b" stroke-width="1.2"/><rect x="32" y="222" width="176" height="128" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.4"/><text x="120.0" y="280.0" text-anchor="middle" font-size="13" font-weight="700" fill="#34d399">L1</text><text x="120.0" y="300.0" text-anchor="middle" font-size="13" font-weight="700" fill="#34d399">查询侧处理</text><rect x="220" y="222" width="469" height="128" rx="8" fill="#0b1220" data-box="1"/><rect x="220" y="222" width="469" height="128" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.4"/><text x="234" y="246" font-size="13.0" font-weight="700" fill="#e2e8f0">Query（Finder QA）</text><text x="234" y="268" font-size="10.4" fill="#94a3b8">finder.parquet 5,703 题（无 ticker 列）</text><text x="234" y="287" font-size="10.4" fill="#94a3b8">679 held-out：论述 574 / 数值 105</text><text x="234" y="306" font-size="10.4" fill="#94a3b8">同批混跑、逐题 route auto（无预分类）</text><text x="234" y="325" font-size="10.4" fill="#94a3b8">输出：answers / routing / ragas mix679</text><rect x="719" y="222" width="469" height="128" rx="8" fill="#0b1220" data-box="1"/><rect x="719" y="222" width="469" height="128" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.4"/><text x="733" y="246" font-size="13.0" font-weight="700" fill="#e2e8f0">① 实体识别 + 软元数据先验</text><text x="733" y="268" font-size="10.4" fill="#94a3b8">题干匹配公司注册名 / ticker（忽略大小写）</text><text x="733" y="287" font-size="10.4" fill="#94a3b8">歧义 ticker 排除；多公司比较题保留多命中</text><text x="733" y="306" font-size="10.4" fill="#94a3b8">命中公司页 +0.15 / 负向页 −0.10（软，不硬过滤）</text><text x="733" y="325" font-size="10.4" fill="#94a3b8">实体域 BM25 只在命中的报告中检索</text><rect x="1218" y="222" width="469" height="128" rx="8" fill="#0b1220" data-box="1"/><rect x="1218" y="222" width="469" height="128" rx="8" fill="rgba(76,29,149,0.42)" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="1.4"/><text x="1232" y="246" font-size="13.0" font-weight="700" fill="#e2e8f0">② 题型路由（route.py）</text><text x="1232" y="268" font-size="10.4" fill="#94a3b8">DeBERTa-v3-small 两版平均，阈值 0.5</text><text x="1232" y="287" font-size="10.4" fill="#94a3b8">38 ms/题（中位）· 零 LLM 调用</text><text x="1232" y="306" font-size="10.4" fill="#94a3b8">numeric 召回 88.6% · 论述误判 6.3%</text><text x="1232" y="325" font-size="10.4" fill="#94a3b8">route auto → narrative / numeric 双泳道</text><rect x="16" y="390" width="1728" height="400" rx="12" fill="rgba(2,6,23,0.55)" stroke="#1e293b" stroke-width="1.2"/><rect x="32" y="406" width="176" height="368" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-width="1.4"/><text x="120.0" y="584.0" text-anchor="middle" font-size="13" font-weight="700" fill="#34d399">L2</text><text x="120.0" y="604.0" text-anchor="middle" font-size="13" font-weight="700" fill="#34d399">检索·重排·作答</text><path d="M 1452 350 L 1452 418 L 1318 418" fill="none" stroke="#a78bfa" stroke-width="1.7"/><line x1="570" y1="418" x2="1318" y2="418" stroke="#a78bfa" stroke-width="1.7"/><text x="1464" y="412" font-size="10.5" font-weight="600" fill="#a78bfa" text-anchor="start">route auto</text><rect x="220" y="432" width="700" height="340" rx="10" fill="rgba(6,78,59,0.16)" stroke="#34d399" stroke-opacity="0.45" stroke-dasharray="7,5" stroke-width="1.2"/><rect x="968" y="432" width="700" height="340" rx="10" fill="rgba(76,29,149,0.16)" stroke="#a78bfa" stroke-opacity="0.45" stroke-dasharray="7,5" stroke-width="1.2"/><text x="240" y="454" font-size="13" font-weight="700" fill="#34d399" text-anchor="start">Narrative 论述路 · 路由 550 题（538 真论述 + 12 漏判数值）</text><text x="988" y="454" font-size="13" font-weight="700" fill="#a78bfa" text-anchor="start">Numeric 数值路 · 路由 129 题（93 真数值 + 36 误判论述）</text><rect x="240" y="466" width="660" height="92" rx="8" fill="#0b1220" data-box="1"/><rect x="240" y="466" width="660" height="92" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.4"/><text x="254" y="490" font-size="13.0" font-weight="700" fill="#e2e8f0">③a 候选池 union（约 87 页）</text><text x="254" y="512" font-size="10.4" fill="#94a3b8">dense top-60 ∪ 实体域 BM25 top-60；无硬过滤</text><text x="254" y="531" font-size="10.4" fill="#94a3b8">BM25 只在命中的报告中做（约 140 页）</text><text x="254" y="550" font-size="10.4" fill="#94a3b8">软实体先验沿用；未命中走全库稠密</text><rect x="240" y="568" width="660" height="92" rx="8" fill="#0b1220" data-box="1"/><rect x="240" y="568" width="660" height="92" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.4"/><text x="254" y="592" font-size="13.0" font-weight="700" fill="#e2e8f0">④a CE 重排 → top-5（pure CE）</text><text x="254" y="614" font-size="10.4" fill="#94a3b8">ce_narrative：Qwen3-Reranker-0.6B + LoRA r=16</text><text x="254" y="633" font-size="10.4" fill="#94a3b8">448 题 R@5：46.0% → 54.5%（p&lt;0.0001）</text><text x="254" y="652" font-size="10.4" fill="#94a3b8">dense60 ∪ BM25 + pure CE：R@5 63.8%</text><rect x="240" y="670" width="660" height="92" rx="8" fill="#0b1220" data-box="1"/><rect x="240" y="670" width="660" height="92" rx="8" fill="rgba(6,78,59,0.45)" stroke="#34d399" stroke-opacity="0.65" stroke-width="1.4"/><text x="254" y="694" font-size="13.0" font-weight="700" fill="#e2e8f0">⑤a 答案契约 + 评测</text><text x="254" y="716" font-size="10.4" fill="#94a3b8">prose + 引原文；要求 ≤90 词，实测均 163 词</text><text x="254" y="735" font-size="10.4" fill="#94a3b8">RAGAS：0.905 / 0.588 / 0.696 / 0.461（n 见注）</text><text x="254" y="754" font-size="10.4" fill="#94a3b8">答案偏长 → correctness / faithfulness 偏松</text><rect x="988" y="466" width="660" height="92" rx="8" fill="#0b1220" data-box="1"/><rect x="988" y="466" width="660" height="92" rx="8" fill="rgba(76,29,149,0.42)" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="1.4"/><text x="1002" y="490" font-size="13.0" font-weight="700" fill="#e2e8f0">③b 候选池 A15 双路（约 44 页）</text><text x="1002" y="512" font-size="10.4" fill="#94a3b8">表格路：含表 mask + 稠密/BM25/行标签 RRF →30</text><text x="1002" y="531" font-size="10.4" fill="#94a3b8">正文路：全页 稠密/BM25 RRF →30；并集</text><text x="1002" y="550" font-size="10.4" fill="#94a3b8">行标签仅加分；继承缺陷（Total 行会错）</text><rect x="988" y="568" width="660" height="92" rx="8" fill="#0b1220" data-box="1"/><rect x="988" y="568" width="660" height="92" rx="8" fill="rgba(76,29,149,0.42)" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="1.4"/><text x="1002" y="592" font-size="13.0" font-weight="700" fill="#e2e8f0">④b CE 重排 → top-5（pure CE）</text><text x="1002" y="614" font-size="10.4" fill="#94a3b8">reranker_number：Qwen3-Reranker-0.6B 微调</text><text x="1002" y="633" font-size="10.4" fill="#94a3b8">95 道可定位数值题 R@5：numeric 46.3%</text><text x="1002" y="652" font-size="10.4" fill="#94a3b8">同题 narrative 路 47.4%（差异不显著）</text><rect x="988" y="670" width="660" height="92" rx="8" fill="#0b1220" data-box="1"/><rect x="988" y="670" width="660" height="92" rx="8" fill="rgba(76,29,149,0.42)" stroke="#a78bfa" stroke-opacity="0.65" stroke-width="1.4"/><text x="1002" y="694" font-size="13.0" font-weight="700" fill="#e2e8f0">⑤b 答案契约 + 判官 + 评测</text><text x="1002" y="716" font-size="10.4" fill="#94a3b8">算式 + 末行 ANSWER:；无数据 → NOT_FOUND</text><text x="1002" y="735" font-size="10.4" fill="#94a3b8">format 判官；a15 重解 Tol 26.7→23.8% p=0.51</text><text x="1002" y="754" font-size="10.4" fill="#94a3b8">Tol 24.8% / EM 22.9%；RAGAS corr 0.481</text><rect x="16" y="814" width="1728" height="180" rx="12" fill="rgba(2,6,23,0.55)" stroke="#1e293b" stroke-width="1.2"/><rect x="32" y="830" width="176" height="148" rx="8" fill="rgba(136,19,55,0.42)" stroke="#fb7185" stroke-width="1.4"/><text x="120.0" y="898.0" text-anchor="middle" font-size="13" font-weight="700" fill="#fb7185">L3</text><text x="120.0" y="918.0" text-anchor="middle" font-size="13" font-weight="700" fill="#fb7185">评测·负结果</text><rect x="220" y="830" width="469" height="148" rx="8" fill="#0b1220" data-box="1"/><rect x="220" y="830" width="469" height="148" rx="8" fill="rgba(136,19,55,0.42)" stroke="#fb7185" stroke-opacity="0.65" stroke-width="1.4"/><text x="234" y="854" font-size="13.0" font-weight="700" fill="#e2e8f0">⑥ 统一评测（同一批 679 题）</text><text x="234" y="876" font-size="10.4" fill="#94a3b8">RAGAS 四指标（batched 实现）+ 数值 Tol/EM</text><text x="234" y="895" font-size="10.4" fill="#94a3b8">context_precision 有效 n=604（75 题被丢弃）</text><text x="234" y="914" font-size="10.4" fill="#94a3b8">生成与判官同用 Qwen4（自判，未做第三方校准）</text><text x="234" y="933" font-size="10.4" fill="#94a3b8">批处理 faithfulness 比官方 ragas 松 ~0.103</text><rect x="719" y="830" width="469" height="148" rx="8" fill="#0b1220" data-box="1"/><rect x="719" y="830" width="469" height="148" rx="8" fill="rgba(120,53,15,0.40)" stroke="#fbbf24" stroke-opacity="0.65" stroke-width="1.4"/><text x="733" y="854" font-size="13.0" font-weight="700" fill="#e2e8f0">路由 / 检索诊断（已量化）</text><text x="733" y="876" font-size="10.4" fill="#94a3b8">numeric 路由 129：93 TP + 36 FP（6.3%）</text><text x="733" y="895" font-size="10.4" fill="#94a3b8">router recall 88.6% · 38 ms/题 · 零 LLM</text><text x="733" y="914" font-size="10.4" fill="#94a3b8">数值题 R@5 46.3% vs narrative 路 47.4%</text><text x="733" y="933" font-size="10.4" fill="#94a3b8">带路由 Tol 24.8% vs 强制数值路 26.7%</text><rect x="1218" y="830" width="469" height="148" rx="8" fill="#0b1220" data-box="1"/><rect x="1218" y="830" width="469" height="148" rx="8" fill="rgba(136,19,55,0.42)" stroke="#fb7185" stroke-opacity="0.65" stroke-width="1.4"/><text x="1232" y="854" font-size="13.0" font-weight="700" fill="#e2e8f0">关键负结果（已实测，勿重复）</text><text x="1232" y="876" font-size="10.4" fill="#94a3b8">RRF 融合 R@5 54.5% &lt; pure CE 59.4%</text><text x="1232" y="895" font-size="10.4" fill="#94a3b8">稠密 top-100 R@5 −8.1pp；dense∪BM25 +4.4pp</text><text x="1232" y="914" font-size="10.4" fill="#94a3b8">统一契约首行/尾行 Tol 仅 4.8% / 3.8%</text><text x="1232" y="933" font-size="10.4" fill="#94a3b8">A15 判官重解 p=0.51；关键字/LLM 路由弱</text><rect x="16" y="1018" width="1728" height="200" rx="12" fill="rgba(2,6,23,0.55)" stroke="#1e293b" stroke-width="1.2"/><rect x="32" y="1034" width="176" height="168" rx="8" fill="rgba(30,41,59,0.55)" stroke="#94a3b8" stroke-width="1.4"/><text x="120.0" y="1112.0" text-anchor="middle" font-size="13" font-weight="700" fill="#94a3b8">L4</text><text x="120.0" y="1132.0" text-anchor="middle" font-size="13" font-weight="700" fill="#94a3b8">结果·验证·边界</text><rect x="220" y="1036" width="469" height="164" rx="8" fill="#0b1220" data-box="1"/><rect x="220" y="1036" width="469" height="164" rx="8" fill="rgba(30,41,59,0.55)" stroke="#94a3b8" stroke-opacity="0.65" stroke-width="1.4"/><text x="234" y="1060" font-size="13.0" font-weight="700" fill="#e2e8f0">主结果（results/metrics.json）</text><text x="234" y="1082" font-size="10.4" fill="#94a3b8">679 all：0.901 / 0.569 / 0.651* / 0.464</text><text x="234" y="1101" font-size="10.4" fill="#94a3b8">narrative 574：0.905 / 0.588 / 0.696* / 0.461</text><text x="234" y="1120" font-size="10.4" fill="#94a3b8">numeric 105：0.884 / 0.461 / 0.404* / 0.481</text><text x="234" y="1139" font-size="10.4" fill="#94a3b8">数值硬指标：Tol 24.8% / EM 22.9%</text><text x="234" y="1158" font-size="10.4" fill="#e2e8f0">*context_precision：有效 604 / 510 / 94 / 679</text><rect x="719" y="1036" width="469" height="164" rx="8" fill="#0b1220" data-box="1"/><rect x="719" y="1036" width="469" height="164" rx="8" fill="rgba(30,41,59,0.55)" stroke="#94a3b8" stroke-opacity="0.65" stroke-width="1.4"/><text x="733" y="1060" font-size="13.0" font-weight="700" fill="#e2e8f0">工程成果与可复现性</text><text x="733" y="1082" font-size="10.4" fill="#94a3b8">83 个 Python 脚本；config.py 统一路径</text><text x="733" y="1101" font-size="10.4" fill="#94a3b8">shipped：answers / ragas / routing + metrics</text><text x="733" y="1120" font-size="10.4" fill="#94a3b8">证据：mcnemar / pool / pure_ce / judge_ablation</text><text x="733" y="1139" font-size="10.4" fill="#94a3b8">selftest 22/22 · verify_results 73 项 · CI green</text><text x="733" y="1158" font-size="10.4" fill="#94a3b8">无数据/权重；数据 license 留给原发布方</text><rect x="1218" y="1036" width="469" height="164" rx="8" fill="#0b1220" data-box="1"/><rect x="1218" y="1036" width="469" height="164" rx="8" fill="rgba(30,41,59,0.55)" stroke="#94a3b8" stroke-opacity="0.65" stroke-width="1.4"/><text x="1232" y="1060" font-size="13.0" font-weight="700" fill="#e2e8f0">边界 / 尚未验证</text><text x="1232" y="1082" font-size="10.4" fill="#94a3b8">只报 679 题 held-out（其余 4,246 题同公司）</text><text x="1232" y="1101" font-size="10.4" fill="#94a3b8">同一 Qwen4 生成+判官；无跨族判官抽检</text><text x="1232" y="1120" font-size="10.4" fill="#94a3b8">答案超长（163 词）→ 与论文非同长度口径</text><text x="1232" y="1139" font-size="10.4" fill="#94a3b8">实体未命中约 20% 走全库稠密兜底</text><text x="1232" y="1158" font-size="10.4" fill="#94a3b8">数值 R@5 46.3%：检索仍是数值路主瓶颈</text><rect x="220" y="1246" width="14" height="14" rx="3" fill="#22d3ee" fill-opacity="0.85"/><text x="242" y="1258" font-size="11" fill="#94a3b8">离线数据 / 索引</text><rect x="466" y="1246" width="14" height="14" rx="3" fill="#34d399" fill-opacity="0.85"/><text x="488" y="1258" font-size="11" fill="#94a3b8">论述泳道 / 公共检索</text><rect x="712" y="1246" width="14" height="14" rx="3" fill="#a78bfa" fill-opacity="0.85"/><text x="734" y="1258" font-size="11" fill="#94a3b8">路由 / 数值泳道</text><rect x="958" y="1246" width="14" height="14" rx="3" fill="#fb7185" fill-opacity="0.85"/><text x="980" y="1258" font-size="11" fill="#94a3b8">评测 / 负结果</text><rect x="1204" y="1246" width="14" height="14" rx="3" fill="#94a3b8" fill-opacity="0.85"/><text x="1226" y="1258" font-size="11" fill="#94a3b8">结果 / 边界</text>
+    </svg>
+  </div>
+  <div class="cards">
+    <div class="info">
+      <h3><span class="cd" style="background:#22d3ee"></span> 数据与切分</h3>
+      <ul>
+        <li>497 份 10-K → <b>77,082 页</b> / 251 MB 文本 / 54,413 张 GFM 表</li>
+        <li>5,703 题；留出 30 家公司 → <b>679 题</b>（574 论述 + 105 数值）</li>
+        <li>训练/测试按公司隔离；4,246 题同公司不报告；内容、权重、labels 不随库</li>
+      </ul>
+    </div>
+    <div class="info">
+      <h3><span class="cd" style="background:#34d399"></span> 主结果（679 held-out）</h3>
+      <ul>
+        <li>全体：faithfulness <b>0.901</b> · recall 0.569 · precision 0.651 (n=604) · <b>correctness 0.464</b></li>
+        <li>论述 574：<b>0.461</b>（论文 qualitative 0.3006）；数值 105：<b>0.481</b>（论文 0.2282）</li>
+        <li>数值硬指标：<b>Tol 24.8% / EM 22.9%</b>；路由 numeric 129（93 TP + 36 FP=6.3%）</li>
+      </ul>
+    </div>
+    <div class="info">
+      <h3><span class="cd" style="background:#fb7185"></span> 边界 / 验证</h3>
+      <ul>
+        <li>同模型判官（Qwen4 自判）；批处理 faithfulness 比官方 ragas 松 ~0.103 → 与论文同级，不是领先</li>
+        <li>答案超长：论述路均值 163 词 / 中位 148（要求 ≤90）；RAGAS 偏松，非同长度口径</li>
+        <li>selftest 22/22 · verify_results 73 项 · CI verify-results；未验证：第三方判官、全量 5,703、数值检索提升</li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer">Source: finder-bench (main) · results/metrics.json · results/ragas_mix679.jsonl · README/§2/§4/§7 · 679-question held-out split</div>
+</div>
 </body>
 </html>

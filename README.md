@@ -46,17 +46,21 @@ non-null subset, so that row is not on the same denominator as its neighbours.
 
 | Subset | Metric | Ours | Paper | Δ |
 |---|---|---|---|---|
-| narrative (vs *qualitative*) | answer_correctness | **0.461** | 0.3006 | **+16.0 pp** |
-| narrative | faithfulness | 0.905 | 85.46 | +5.0 pp |
-| numeric (vs *quantitative*) | answer_correctness | **0.481** | 0.2282 | **+25.3 pp** |
-| numeric | faithfulness | 0.884 | 81.66 | +6.7 pp |
+| narrative (vs *qualitative*) | answer_correctness | **0.461** | 0.3006 | **+16.0 pp** (directional; see caveats) |
+| narrative | faithfulness | 0.905 | 85.46 | +5.0 pp (uncalibrated†; ≈ on par after correction) |
+| numeric (vs *quantitative*) | answer_correctness | **0.481** | 0.2282 | **+25.3 pp** (directional; see caveats) |
+| numeric | faithfulness | 0.884 | 81.66 | +6.7 pp (uncalibrated†; ≈ on par after correction) |
+
+† Calibration note: our batched faithfulness implementation is measured ~0.103 looser than stock
+`ragas` on the same 10 samples, so 0.905 ≈ 0.80 and 0.884 ≈ 0.78 on the official scale — i.e.
+**on par** with the paper's 85.46 / 81.66, not ahead. `answer_correctness` implementation
+difference is ±0.04 and direction-unstable, so it is not adjusted; the paper-side judge model is
+undisclosed and our answers are longer (mean 163 vs asked ≤90 words), so all deltas are directional,
+not like-for-like.
 
 **Caveats that apply to every row above.** The paper's judge model is undisclosed; ours is
-Qwen4-35B-A3B, so the gap cannot be read as a precise system difference. Our batched
-faithfulness implementation is measured ~0.103 looser than stock `ragas` on the same 10
-samples, so 0.905 ≈ 0.80 on the official scale — i.e. **on par** with the paper's 85.46, not
-ahead. `answer_correctness` implementation difference is ±0.04 and direction-unstable, so it is
-not adjusted.
+Qwen4-35B-A3B, so the gap cannot be read as a precise system difference. The implementation
+calibration and answer-length caveat are in the footnote above.
 
 > Do **not** discount our RAGAS scores with our own Tol numbers. RAGAS is lenient on numeric
 > answers (the same answers score 0.463 RAGAS vs 0.257 Tol), but the paper is evaluated with
@@ -111,6 +115,8 @@ query ─▶ ① entity recognition   (hit → +0.15 on that company's pages; ne
                         on 105 numeric questions it changes nothing (p=0.51)
       ─▶ ⑥ evaluation: RAGAS four metrics (all) + Tol/EM (numeric only)
 ```
+
+![finder-bench architecture](architecture.png)
 
 ## 4. Negative results (measured — do not repeat)
 
@@ -227,14 +233,14 @@ pairs/s), one **40 GB** GPU for reranker LoRA training (`train_ce.py`, peak ~34 
 | `results/ragas_mix679.jsonl` | `ragas_batch.py` | per-question RAGAS scores |
 | `results/routing_mix679.jsonl` | `export_results.py` | route + pool + subset boolean per id |
 | `results/retrieval_numeric.json` | `eval_ret_105.py` | R@1/3/5 for both lanes on the 95 numeric questions with a gold page |
-| `results/judge_ablation.json` | `eval_judge_ablation.py` | format vs a15 judge mode on the 105 numeric questions (needs the two local run files, which are not shipped) |
+| `results/judge_ablation.json` | `eval_judge_ablation.py` | **local diagnostic only**: format vs a15 judge mode on the 105 numeric questions; needs two local run files that are **not shipped**, so it cannot be independently recomputed from the shipped JSONs |
 | — | `bench_route.py` | router latency (38 ms median, 210 calls) |
-| `results/metrics.json` | `rescore.py` | RAGAS / routing / numeric Tol-EM aggregates; retrieval and judge ablations live in the JSONs below |
+| `results/metrics.json` | `rescore.py` | RAGAS / routing / numeric Tol-EM aggregates, incl. `ragas_n_valid` per metric/subset; retrieval and judge ablations live in the JSONs below |
 | `mcnemar.json` | `eval_mcnemar.py` | 448-question paired base-vs-narrative significance (R@1/3/5) |
 | `pool_result_local.json` | `eval_pool_local.py` | 448-question dense60 / dense100 / union R@k (narrative CE) |
 | `pure_ce_448.json` | `eval_pure_ce.py` | 448-question RRF vs pure CE R@k (base / narrative) |
 | `rerank_eval.json` | one-off 150-question eval | base / unified / narrative R@k on the **150-question subset** (not the 448-question table) |
-| `architecture.html` | hand-built SVG | the diagram described in §3 |
+| `architecture.html`, `architecture.png` | hand-built SVG + headless screenshot | the detailed architecture diagram described in §3 |
 
 Scripts here are meant to be **run, not imported**: most execute their work at import time by
 design, so `import run_batch` would start a run. `config.py` and `metrics.py` are the only
@@ -247,10 +253,14 @@ flag. It used the only behaviour the code had at the time, which `--judge-mode f
 
 Question text, gold answers, page text and model weights are deliberately excluded — see
 [LICENSE](LICENSE). Chinese working logs (early retrieval notes, full per-section results) are
-kept under [`docs/`](docs/) for provenance; the English README is the authoritative summary.
+kept under [`docs/historical/`](docs/historical/) for provenance (superseded logs — do not cite
+their numbers); the English README is the authoritative summary.
 
 ## 7. Limitations
 
+- **Judge ablation is a local diagnostic**: `results/judge_ablation.json` needs the two local
+  format/a15 run files that are not shipped. Only the summary JSON is published; the paired
+  format-vs-a15 comparison cannot be recomputed from the shipped results alone.
 - **Answers are much longer than the prompt asked for.** The narrative prompt requests ≤90
   words; the model ignored it. Measured on the shipped answers: over the **550 questions routed
   to the narrative lane**, mean **163 words**, median 148, **367 (67%) above 90**, max 452; over

@@ -83,6 +83,8 @@ def main():
             ok(abs(metrics["ragas"][arm][k] - m) < 1e-9, f"ragas {arm}.{k} mismatch")
             want_n = expected_n.get((arm, k), len(rows))
             ok(n == want_n, f"valid n {arm}.{k}: {n} != {want_n}")
+            ok(metrics.get("ragas_n_valid", {}).get(arm, {}).get(k) == want_n,
+               f"metrics ragas_n_valid {arm}.{k}")
     for s in ("0.901", "0.905", "0.569", "0.588", "0.651 (n=604)", "0.696 (n=510)",
               "0.464", "0.461", "0.481", "0.404 (n=94)", "24.8% / 22.9%"):
         ok(s in README, f"README missing {s}")
