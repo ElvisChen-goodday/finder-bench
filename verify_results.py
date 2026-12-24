@@ -107,16 +107,16 @@ def main():
        and abs(nh["em_hit_rate"] - 0.22857142857142856) < 1e-9, "numeric hard metrics")
 
     # ---------- retrieval ablation evidence ----------
-    mc = load_json("mcnemar.json")
+    mc = load_json("results/mcnemar.json")
     ok(mc["n_gold"] == 448, "mcnemar n")
     ok(abs(mc["recall"]["narrative"]["5"] - 0.5446428571428571) < 1e-9, "mcnemar narrative R@5")
     ok(mc["mcnemar"]["5"]["p"] < 0.0001, "mcnemar p@5 not significant")
-    pool = load_json("pool_result_local.json")
+    pool = load_json("results/pool_result_local.json")
     ok(pool["n_gold"] == 448, "pool_result n")
     ok(abs(pool["recall"]["dense60"]["5"] - 0.59375) < 1e-9, "pool dense60 R@5")
     ok(abs(pool["recall"]["dense100"]["5"] - 0.5133928571428571) < 1e-9, "pool dense100 R@5")
     ok(abs(pool["recall"]["union"]["5"] - 0.6383928571428571) < 1e-9, "pool union R@5")
-    pure = load_json("pure_ce_448.json")
+    pure = load_json("results/pure_ce_448.json")
     ok(pure["n_gold"] == 448, "pure_ce n")
     ok(abs(pure["recall"]["narrative_rrf"]["5"] - 0.5446428571428571) < 1e-9, "pure_ce narrative_rrf")
     ok(abs(pure["recall"]["narrative_ce"]["5"] - 0.59375) < 1e-9, "pure_ce narrative_ce")
@@ -126,6 +126,9 @@ def main():
     ok(abs(rn_num["recall"]["narrative_dense"]["5"] - 0.47368421052631576) < 1e-9, "narrative dense R@5")
     for s in ("54.5%", "59.4%", "63.8%", "51.3%", "46.3%", "47.4%"):
         ok(s in README, f"README missing retrieval ablation value {s}")
+    ok((ROOT / "results" / "label_report.json").exists()
+       and (ROOT / "results" / "clf_meta.json").exists(),
+       "missing moved results/label_report.json or results/clf_meta.json")
 
     # ---------- judge ablation ----------
     ja = load_json("results/judge_ablation.json")

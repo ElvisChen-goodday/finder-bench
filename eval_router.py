@@ -9,7 +9,7 @@ import route as R
 
 
 def main(n=100):
-    hold = set(json.load(open("label_report.json", encoding="utf-8"))["holdout_tickers"])
+    hold = set(json.load(open("results/label_report.json", encoding="utf-8"))["holdout_tickers"])
     ents = E.Entity()
     num, nar = [], []
     for r in pq.ParquetFile("finder.parquet").read().to_pylist():

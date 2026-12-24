@@ -71,7 +71,7 @@ def main():
     from eval_rerank import ce_scores, load_ce
 
     rows = pq.ParquetFile("finder.parquet").read().to_pylist()
-    hold = set(json.load(open("label_report.json", encoding="utf-8"))["holdout_tickers"])
+    hold = set(json.load(open("results/label_report.json", encoding="utf-8"))["holdout_tickers"])
     ents = E.Entity()
     num = []
     for r in rows:

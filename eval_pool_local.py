@@ -68,8 +68,8 @@ for p in POOLS:
           + "".join(f"{100*rec[p][K]/n:7.1f}%" for K in (1, 3, 5)))
 json.dump({"n_gold": n_gold, "model": a.model,
            "recall": {p: {K: rec[p][K] / n for K in (1, 3, 5)} for p in POOLS}},
-          open("pool_result_local.json", "w"), indent=1)
+          open("results/pool_result_local.json", "w"), indent=1)
 with open("pool_result_local.jsonl", "w", encoding="utf-8") as f:
     for r in detail:
         f.write(json.dumps(r) + "\n")
-print("→ pool_result_local.json")
+print("→ results/pool_result_local.json")

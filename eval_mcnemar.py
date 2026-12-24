@@ -2,7 +2,7 @@
 
 输出：
   mcnemar.jsonl   逐题 {qid, gold, base_hit5, narr_hit5, base_rank, narr_rank}
-  mcnemar.json    汇总 + McNemar 卡方与 p
+  mcnemar.json    汇总 + McNemar 卡方与 p（写到 results/）
 """
 import collections
 import json
@@ -131,7 +131,7 @@ def main():
         print(f"{K:>3d}{b:12d}{c:12d}{chi2:8.2f}{p:9.4f}")
     json.dump({"n_gold": n_gold, "recall": {m: {K: rec[m][K] / n_gold for K in (1, 3, 5)}
                                             for m in MODELS},
-               "mcnemar": summ}, open("mcnemar.json", "w"), ensure_ascii=False, indent=2)
+               "mcnemar": summ}, open("results/mcnemar.json", "w"), ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":

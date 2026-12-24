@@ -27,13 +27,11 @@ import time
 from pathlib import Path
 
 import numpy as np
-import torch
 
 import q4
 import route as R
 import search as S
 from eval_rerank import NEG
-from pilot_a15 import bm25, norm_query
 from run_rag_e2e import CE_BASE, CE_PATH, SHOT_NUM, SYS_NUM, SYS_TEXT  # noqa: F401
 
 SYS_HYBRID = (
@@ -106,6 +104,7 @@ def ce_pairs(tok, mdl, pairs, max_len=1024, batch=48):
       · 原始 logit 差（不 sigmoid）
     """
     from eval_rerank import INS, NO, TPL, YES
+    import torch
     flat = []
     for i, (q, t) in enumerate(pairs):
         parts = [t] if len(t) <= 3200 else [t[:len(t) // 2], t[len(t) // 2:]]
@@ -186,6 +185,8 @@ def main():
 
     # ── 阶段 A ──
     if a.phase in ("all", "A") and len(cdone) < len(items):
+        import torch
+        from pilot_a15 import bm25, norm_query
         print(f"[A] 检索 + CE 批量打分（已完成 {len(cdone)}）", flush=True)
         d = S.load()
         S.encoder()

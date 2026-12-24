@@ -16,7 +16,7 @@ meta = [json.loads(l) for l in open("q_meta.jsonl", encoding="utf-8")]
 y = np.array([0 if m["type"] == "None" else 1 for m in meta], dtype=np.int32)
 texts = [m["text"] for m in meta]
 
-hold = set(json.load(open("label_report.json", encoding="utf-8"))["holdout_tickers"])
+hold = set(json.load(open("results/label_report.json", encoding="utf-8"))["holdout_tickers"])
 import entity as E
 ents = E.Entity()
 is_test = np.array([bool(ents.find(t)[0] & hold) for t in texts])

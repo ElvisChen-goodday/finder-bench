@@ -9,7 +9,7 @@ if __name__ == "__main__":
     import argparse as _ap
     _ap.ArgumentParser(description="Convert the numeric A15 run into RAGAS-evaluable format (test_num.jsonl).").parse_args()
 
-hold = set(json.load(open("label_report.json", encoding="utf-8"))["holdout_tickers"])
+hold = set(json.load(open("results/label_report.json", encoding="utf-8"))["holdout_tickers"])
 ents = E.Entity()
 rows = {}
 for r in pq.ParquetFile("finder.parquet").read().to_pylist():

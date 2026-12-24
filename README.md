@@ -145,7 +145,7 @@ html2pages.py ──────▶ pages.jsonl            (needs the 10-K HTML 
 build_index.py ─────▶ vectors.npy            (BGE-M3)
 build_tables.py ────▶ page_nums.pkl, rowlabels.jsonl, tables_structured.jsonl
 entity.py ──────────▶ company recognition     (used by everything downstream)
-build_train.py ─────▶ test_locked.jsonl (574) + train_pairs.jsonl + label_report.json
+build_train.py ─────▶ test_locked.jsonl (574) + train_pairs.jsonl + results/label_report.json
 make_ragnum.py ─────▶ test_num.jsonl (105)   (numeric questions, same holdout companies)
 make_mixed.py ──────▶ items_mixed.jsonl / gold_mixed.jsonl   (seed 42, interleaved)
 build_route_ds.py ──▶ route_ds.jsonl         (router training/eval set)
@@ -174,7 +174,7 @@ python build_index.py            # -> vectors.npy   (positional: maxlen=1024, ba
 
 # 2. questions and the company-level split (needs finder.parquet from the dataset repo)
 python build_train.py            # -> test_locked.jsonl (574 narrative) + train_pairs.jsonl
-                                 #    + label_report.json, whose holdout_tickers every later
+                                 #    + results/label_report.json, whose holdout_tickers every later
                                  #      step reuses, so no company leaks across a boundary
 python make_ragnum.py            # -> test_num.jsonl (105 numeric, same held-out companies)
 python gold_numbers.py           # -> gold_numbers.jsonl: the numeric gold value per question,
@@ -236,10 +236,12 @@ pairs/s), one **40 GB** GPU for reranker LoRA training (`train_ce.py`, peak ~34 
 | `results/judge_ablation.json` | `eval_judge_ablation.py` | **local diagnostic only**: format vs a15 judge mode on the 105 numeric questions; needs two local run files that are **not shipped**, so it cannot be independently recomputed from the shipped JSONs |
 | — | `bench_route.py` | router latency (38 ms median, 210 calls) |
 | `results/metrics.json` | `rescore.py` | RAGAS / routing / numeric Tol-EM aggregates, incl. `ragas_n_valid` per metric/subset; retrieval and judge ablations live in the JSONs below |
-| `mcnemar.json` | `eval_mcnemar.py` | 448-question paired base-vs-narrative significance (R@1/3/5) |
-| `pool_result_local.json` | `eval_pool_local.py` | 448-question dense60 / dense100 / union R@k (narrative CE) |
-| `pure_ce_448.json` | `eval_pure_ce.py` | 448-question RRF vs pure CE R@k (base / narrative) |
-| `rerank_eval.json` | one-off 150-question eval | base / unified / narrative R@k on the **150-question subset** (not the 448-question table) |
+| `results/mcnemar.json` | `eval_mcnemar.py` | 448-question paired base-vs-narrative significance (R@1/3/5) |
+| `results/pool_result_local.json` | `eval_pool_local.py` | 448-question dense60 / dense100 / union R@k (narrative CE) |
+| `results/pure_ce_448.json` | `eval_pure_ce.py` | 448-question RRF vs pure CE R@k (base / narrative) |
+| `results/rerank_eval.json` | one-off 150-question eval | base / unified / narrative R@k on the **150-question subset** (not the 448-question table) |
+| `results/label_report.json` | `build_train.py` | company-level split stats + `holdout_tickers` (consumed by later steps) |
+| `results/clf_meta.json` | `train_route_clf.py` | BGE-M3 logistic-regression router metadata (`n_train` / `n_test` / `train_acc`) |
 | `architecture.html`, `architecture.png` | hand-built SVG + headless screenshot | the detailed architecture diagram described in §3 |
 
 Scripts here are meant to be **run, not imported**: most execute their work at import time by

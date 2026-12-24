@@ -1,7 +1,7 @@
 """Build the router training/eval set from the FinDER questions.
 
 Label 1 = numeric (the paper's typed arithmetic questions), 0 = narrative.
-Split is by company: the 30 held-out companies recorded in label_report.json go to
+Split is by company: the 30 held-out companies recorded in results/label_report.json go to
 `test`, everything else to `train` — the same split the reranker was trained under, so
 no company leaks across either model's boundary.
 
@@ -17,7 +17,7 @@ import pyarrow.parquet as pq
 import entity as E
 
 OUT = "route_ds.jsonl"
-HOLDOUT = "label_report.json"
+HOLDOUT = "results/label_report.json"
 
 
 def main():

@@ -107,11 +107,11 @@ def main():
             print(f"{m+'/'+mode:22s}" + "".join(f"{100*rec[m][mode][K]/n:7.1f}%" for K in (1, 3, 5)))
     json.dump({"n_gold": n, "recall": {f"{m}_{md}": {K: rec[m][md][K] / n for K in (1, 3, 5)}
                                        for m in loaded for md in ("rrf", "ce")}},
-              open("pure_ce_448.json", "w"), indent=1)
+              open("results/pure_ce_448.json", "w"), indent=1)
     with open("pure_ce_448.jsonl", "w", encoding="utf-8") as f:
         for r in rows:
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-    print("→ pure_ce_448.json / pure_ce_448.jsonl")
+    print("→ results/pure_ce_448.json / pure_ce_448.jsonl")
 
 
 if __name__ == "__main__":

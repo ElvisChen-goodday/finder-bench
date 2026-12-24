@@ -4,7 +4,7 @@
   1) 574 题里抽 N 题（分层）
   2) 探针在「稠密 top-200 ∪ 实体报告全页」里定位唯一金标页（≈70% 可定位）
   3) 三个 CE 分别在稠密 top-60 上重排 → Recall@1/3/5（金标页）
-输出：rerank_eval.json
+输出：results/rerank_eval.json
 """
 import argparse
 import collections
@@ -175,7 +175,7 @@ def main():
         print(f"{name:12s}" + "".join(f"{100*hits[name][K]/max(n_gold,1):7.1f}%" for K in (1, 3, 5)))
     json.dump({"n": n_gold, "hits": hits,
                "recall": {m: {k: hits[m][k] / max(n_gold, 1) for k in (1, 3, 5)} for m in models}},
-              open("rerank_eval.json", "w"), ensure_ascii=False, indent=2)
+              open("results/rerank_eval.json", "w"), ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":

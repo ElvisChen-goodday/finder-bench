@@ -7,7 +7,7 @@
   test_locked.jsonl   30 家留出公司的论述题（本次切分 574 题，训练永不接触；
                       具体条数取决于实体识别结果，换语料会变，以 print 的"测试 N"为准）
   train_pairs.jsonl   {query, doc, label}  1 正 + 2 硬负 + 2 随机负
-  label_report.json   统计（含 holdout_tickers，后续脚本共用这份切分）
+  results/label_report.json   统计（含 holdout_tickers，后续脚本共用这份切分）
 """
 import collections
 import json
@@ -145,7 +145,7 @@ def main():
 
     report["holdout_tickers"] = sorted(hold)
     report["test_n"] = len(test)
-    json.dump(dict(report), open("label_report.json", "w"), ensure_ascii=False, indent=2)
+    json.dump(dict(report), open("results/label_report.json", "w"), ensure_ascii=False, indent=2)
     print(json.dumps({k: v for k, v in report.items() if k != "holdout_tickers"},
                      ensure_ascii=False, indent=2))
 
@@ -155,6 +155,6 @@ if __name__ == "__main__":
 
     argparse.ArgumentParser(
         description="Build narrative reranker pairs + the locked test split "
-                    "(writes test_locked.jsonl, train_pairs.jsonl, label_report.json). "
+                    "(writes test_locked.jsonl, train_pairs.jsonl, results/label_report.json). "
                     "No arguments: it just runs.").parse_args()
     main()

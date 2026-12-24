@@ -13,7 +13,7 @@ V = np.load("q_vectors.npy").astype(np.float32)
 meta = [json.loads(l) for l in open("q_meta.jsonl", encoding="utf-8")]
 y = np.array([0 if m["type"] == "None" else 1 for m in meta], dtype=np.int32)  # 1 = 数值
 
-hold = set(json.load(open("label_report.json", encoding="utf-8"))["holdout_tickers"])
+hold = set(json.load(open("results/label_report.json", encoding="utf-8"))["holdout_tickers"])
 import entity as E
 ents = E.Entity()
 is_test = np.array([bool(ents.find(m["text"])[0] & hold) for m in meta])
@@ -48,4 +48,4 @@ np.save("q_proba_test.npy", proba)
 np.save("q_y_test.npy", yt)
 json.dump({"n_train": int((~is_test).sum()), "n_test": int(is_test.sum()),
            "train_acc": float((clf.predict(Xn) == yn).mean())},
-          open("clf_meta.json", "w"), indent=1)
+          open("results/clf_meta.json", "w"), indent=1)
